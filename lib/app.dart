@@ -1,0 +1,55 @@
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import 'core/theme/app_theme.dart';
+import 'features/auth/landing_page.dart';
+import 'features/home/home_page.dart';
+import 'features/cart/cart_provider.dart';
+
+class AuroraApp extends StatelessWidget {
+  const AuroraApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MultiProvider(
+      providers: [ChangeNotifierProvider(create: (_) => CartProvider())],
+      child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        title: 'Aurora Hub',
+        theme: AppTheme.lightTheme(),
+        darkTheme: AppTheme.darkTheme(),
+        themeMode: ThemeMode
+            .dark, // Keep dark theme as primary to emphasize Glassmorphism
+        home: const _AuthGate(),
+        routes: {HomePage.routeName: (_) => const HomePage()},
+        onUnknownRoute: (_) =>
+            MaterialPageRoute<void>(builder: (_) => const LandingPage()),
+      ),
+    );
+  }
+}
+
+class _AuthGate extends StatelessWidget {
+  const _AuthGate();
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<User?>(
+      stream: FirebaseAuth.instance.authStateChanges(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          );
+        }
+
+        if (snapshot.hasData) {
+          return const HomePage();
+        }
+
+        return const LandingPage();
+      },
+    );
+  }
+}
