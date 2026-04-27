@@ -1,0 +1,34 @@
+[
+  {
+    "id": "AUR-001",
+    "nome": "Telescopio Aurora 80EQ",
+    "marca": "SkyWatcher",
+    "descricao": "Telescopio refrator de 80mm com tripe em aluminio, ideal para observacao da Lua e planetas.",
+    "preco": 1899.90,
+    "imagem": "https://images.unsplash.com/photo-1502134249126-9f3755a50d78?auto=format&fit=crop&w=1200&q=80"
+  },
+  {
+    "id": "AUR-002",
+    "nome": "Binoculo Stellar 10x50",
+    "marca": "Celestron",
+    "descricao": "Binoculo 10x50 com lentes multirevestidas para observacao noturna e uso em campo.",
+    "preco": 649.90,
+    "imagem": "https://images.unsplash.com/photo-1517976487492-5750f3195933?auto=format&fit=crop&w=1200&q=80"
+  },
+  {
+    "id": "AUR-003",
+    "nome": "Filtro Lunar Pro 1.25",
+    "marca": "Orion",
+    "descricao": "Filtro para ocular 1.25 que reduz brilho e melhora contraste em observacao lunar.",
+    "preco": 129.90,
+    "imagem": "https://images.unsplash.com/photo-1462331940025-496dfbfc7564?auto=format&fit=crop&w=1200&q=80"
+  },
+  {
+    "id": "AUR-004",
+    "nome": "Tripe Equatorial Lite",
+    "marca": "Vixen",
+    "descricao": "Tripe com cabeca ajustavel para telescopios compactos e cameras de astrofotografia.",
+    "preco": 459.90,
+    "imagem": "https://images.unsplash.com/photo-1446776811953-b23d57bd21aa?auto=format&fit=crop&w=1200&q=80"
+  }
+]
