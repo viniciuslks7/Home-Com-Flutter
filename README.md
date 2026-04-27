@@ -2,6 +2,13 @@
 
 Aplicativo Flutter com autenticacao Firebase, vitrine de produtos e administracao de catalogo via JsonBin.
 
+## Documentacao completa
+
+- `docs/01-visao-geral.md` - visao de produto, stack, arquitetura e fronteiras.
+- `docs/02-mapa-de-codigo.md` - mapa de modulos e responsabilidades por arquivo.
+- `docs/03-fluxos-funcionais.md` - fluxos de autenticacao, catalogo, checkout e perfil.
+- `docs/04-operacao-e-runbook.md` - setup, execucao, qualidade, troubleshooting e runbook.
+
 ## Contexto rapido (recuperacao em 5 minutos)
 
 1. Leia `lib/main.dart` e `lib/app.dart` para entender bootstrap, tema e auth gate.
