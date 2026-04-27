@@ -1,0 +1,22 @@
+{
+  "name": "flutter_boer",
+  "version": "1.0.0",
+  "description": "Aplicativo Flutter com autenticacao Firebase e interface Aurora.",
+  "main": "index.js",
+  "directories": {
+    "lib": "lib",
+    "test": "test"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "devDependencies": {
+    "@playwright/test": "^1.59.1",
+    "@types/node": "^25.5.2",
+    "playwright": "^1.59.1"
+  }
+}
