@@ -5,7 +5,8 @@ import '../products/product.dart';
 import '../products/product_repository.dart';
 import '../cart/cart_provider.dart';
 import '../../core/theme/glassmorphism.dart';
-
+import 'package:shimmer/shimmer.dart';
+import 'package:flutter/services.dart';
 class StorefrontSection extends StatefulWidget {
   const StorefrontSection({super.key});
 
@@ -16,6 +17,7 @@ class StorefrontSection extends StatefulWidget {
 class _StorefrontSectionState extends State<StorefrontSection> {
   final ProductRepository _repository = ProductRepository();
   late Future<List<Product>> _productsFuture;
+  String _searchQuery = '';
 
   @override
   void initState() {
@@ -92,7 +94,7 @@ class _StorefrontSectionState extends State<StorefrontSection> {
       future: _productsFuture,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
+          return _buildShimmerLoading();
         }
 
         if (snapshot.hasError) {
@@ -118,35 +120,106 @@ class _StorefrontSectionState extends State<StorefrontSection> {
         }
 
         final products = snapshot.data ?? [];
+        final filteredProducts = products.where((p) {
+          final matchesSearch = p.name.toLowerCase().contains(_searchQuery.toLowerCase());
+          return matchesSearch;
+        }).toList();
 
-        if (products.isEmpty) {
-          return const Center(
-            child: Text('Nenhum produto disponível no momento.'),
-          );
-        }
+        return Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: TextField(
+                onChanged: (value) => setState(() => _searchQuery = value),
+                style: const TextStyle(color: Colors.white),
+                decoration: InputDecoration(
+                  hintText: 'Pesquisar produtos...',
+                  hintStyle: const TextStyle(color: Colors.white54),
+                  prefixIcon: const Icon(Icons.search, color: Colors.white54),
+                  filled: true,
+                  fillColor: Colors.white.withValues(alpha: 0.1),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+              ),
+            ),
+            Expanded(
+              child: filteredProducts.isEmpty
+                  ? const Center(
+                      child: Text('Nenhum produto encontrado.'),
+                    )
+                  : RefreshIndicator(
+                      onRefresh: () async => _refresh(),
+                      child: GridView.builder(
+                        padding: const EdgeInsets.only(bottom: 80, left: 16, right: 16),
+                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 2,
+                          childAspectRatio: 0.65,
+                          crossAxisSpacing: 16,
+                          mainAxisSpacing: 16,
+                        ),
+                        itemCount: filteredProducts.length,
+                        itemBuilder: (context, index) {
+                          final product = filteredProducts[index];
+                          return _ProductCard(
+                            product: product,
+                            imageWidget: _buildImage(product.imageUrl),
+                            priceFormatted: _formatPrice(product.price),
+                          );
+                        },
+                      ),
+                    ),
+            ),
+          ],
+        );
+      },
+    );
+  }
 
-        return RefreshIndicator(
-          onRefresh: () async => _refresh(),
+  Widget _buildShimmerLoading() {
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(16.0),
+          child: Shimmer.fromColors(
+            baseColor: Colors.white.withValues(alpha: 0.1),
+            highlightColor: Colors.white.withValues(alpha: 0.3),
+            child: Container(
+              height: 50,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+              ),
+            ),
+          ),
+        ),
+        Expanded(
           child: GridView.builder(
-            padding: const EdgeInsets.only(bottom: 80),
+            padding: const EdgeInsets.only(bottom: 80, left: 16, right: 16),
             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 2,
-            childAspectRatio: 0.65,
+              childAspectRatio: 0.65,
               crossAxisSpacing: 16,
               mainAxisSpacing: 16,
             ),
-            itemCount: products.length,
+            itemCount: 6,
             itemBuilder: (context, index) {
-              final product = products[index];
-              return _ProductCard(
-                product: product,
-                imageWidget: _buildImage(product.imageUrl),
-                priceFormatted: _formatPrice(product.price),
+              return Shimmer.fromColors(
+                baseColor: Colors.white.withValues(alpha: 0.1),
+                highlightColor: Colors.white.withValues(alpha: 0.3),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                ),
               );
             },
           ),
-        );
-      },
+        ),
+      ],
     );
   }
 }
@@ -253,9 +326,12 @@ class _ProductCard extends StatelessWidget {
                                 color: Theme.of(context).colorScheme.primary,
                                 padding: EdgeInsets.zero,
                                 constraints: const BoxConstraints(),
-                                onPressed: () => context
-                                    .read<CartProvider>()
-                                    .decreaseQuantity(product.id),
+                                onPressed: () {
+                                  HapticFeedback.lightImpact();
+                                  context
+                                      .read<CartProvider>()
+                                      .decreaseQuantity(product.id);
+                                },
                               ),
                               Text(
                                 '$quantity',
@@ -273,9 +349,12 @@ class _ProductCard extends StatelessWidget {
                                 color: Theme.of(context).colorScheme.primary,
                                 padding: EdgeInsets.zero,
                                 constraints: const BoxConstraints(),
-                                onPressed: () => context
-                                    .read<CartProvider>()
-                                    .addItem(product),
+                                onPressed: () {
+                                  HapticFeedback.lightImpact();
+                                  context
+                                      .read<CartProvider>()
+                                      .addItem(product);
+                                },
                               ),
                             ],
                           )
@@ -290,6 +369,7 @@ class _ProductCard extends StatelessWidget {
                                 ),
                               ),
                               onPressed: () {
+                                HapticFeedback.lightImpact();
                                 context.read<CartProvider>().addItem(product);
                               },
                               child: const Text(
