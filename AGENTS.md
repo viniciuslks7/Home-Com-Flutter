@@ -7,8 +7,8 @@
 ## Development Orchestra
 1. Context read: `README.md`, `lib/app.dart`, `lib/features/home/home_page.dart`.
 2. Data mode:
-   - Products source of truth: JsonBin (`lib/features/products/product_repository.dart`).
-   - JsonBin requires `AURORA_JSONBIN_MASTER_KEY` for list + CRUD.
+   - Products source of truth: MockAPI (`lib/features/products/product_repository.dart`).
+   - MockAPI endpoint: `https://69fe16e28c70b15fa3ca33e9.mockapi.io/products/products`.
    - Firestore remains for user profile/auth data (`usuarios/{uid}`), not product catalog.
 3. Product surfaces:
    - Model: `lib/features/products/product.dart`
@@ -32,8 +32,7 @@
 - `flutter build web --no-pub`
 
 ## Key Conventions
-- Do not hardcode secrets; pass `AURORA_JSONBIN_MASTER_KEY` via `--dart-define`.
-- JsonBin record keys: `id`, `nome`, `marca`, `descricao`, `preco`, `imagem`.
+- MockAPI record keys: `id`, `nome`, `marca`, `descricao`, `preco`, `imagem`.
 - Firestore keys: `nome`, `descricao`, `preco`, `imagemUrl`, `criadoEm`, `atualizadoEm`.
 - Product image supports base64 Data URI and HTTP URL.
 - Avoid unrelated refactors; keep changes surgical.
