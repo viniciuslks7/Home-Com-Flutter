@@ -27,18 +27,30 @@ class Order {
 class CartProvider extends ChangeNotifier {
   final List<CartItem> _items = [];
   final List<Order> _orders = []; // Mock history
+  
+  double _shippingCost = 0.0;
+  double _discount = 0.0;
+  String _appliedCoupon = '';
 
   List<CartItem> get items => _items;
   List<Order> get orders => _orders;
+  double get shippingCost => _shippingCost;
+  double get discount => _discount;
+  String get appliedCoupon => _appliedCoupon;
 
   int get itemCount => _items.fold(0, (total, item) => total + item.quantity);
 
-  double get totalAmount {
+  double get subtotalAmount {
     double total = 0.0;
     for (var item in _items) {
       total += item.product.price * item.quantity;
     }
     return total;
+  }
+
+  double get totalAmount {
+    double total = subtotalAmount + _shippingCost - _discount;
+    return total < 0 ? 0 : total;
   }
 
   void addItem(Product product) {
@@ -70,6 +82,33 @@ class CartProvider extends ChangeNotifier {
 
   void clearCart() {
     _items.clear();
+    _shippingCost = 0.0;
+    _discount = 0.0;
+    _appliedCoupon = '';
+    notifyListeners();
+  }
+  
+  void applyShipping(String cep) {
+    // Simulando calculo de frete por CEP
+    if (cep.isNotEmpty) {
+      _shippingCost = 15.00;
+    } else {
+      _shippingCost = 0.0;
+    }
+    notifyListeners();
+  }
+
+  void applyCoupon(String couponCode) {
+    if (couponCode.toUpperCase() == 'PROMO10') {
+      _discount = 10.00;
+      _appliedCoupon = couponCode;
+    } else if (couponCode.toUpperCase() == 'AURORA') {
+      _discount = subtotalAmount * 0.15; // 15% off
+      _appliedCoupon = couponCode;
+    } else {
+      _discount = 0.0;
+      _appliedCoupon = '';
+    }
     notifyListeners();
   }
 
