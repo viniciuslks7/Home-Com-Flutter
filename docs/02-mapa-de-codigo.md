@@ -35,8 +35,8 @@
 
 | Arquivo | Papel |
 |---|---|
-| `lib/features/products/product.dart` | Modelo de dominio e parse Firestore/JsonBin. |
-| `lib/features/products/product_repository.dart` | Integracao HTTP com JsonBin (listar/criar/editar/excluir). |
+| `lib/features/products/product.dart` | Modelo de dominio e parse Firestore/MockAPI. |
+| `lib/features/products/product_repository.dart` | Integracao HTTP com MockAPI (listar/criar/editar/excluir). |
 | `lib/features/products/products_section.dart` | Tela admin com CRUD e operacoes de catalogo. |
 | `lib/features/products/product_form_sheet.dart` | Formulario de produto e validacoes de payload. |
 
@@ -57,7 +57,7 @@
 
 ## 8. Integracoes e contratos tecnicos
 
-### JsonBin
+### MockAPI
 - Endpoint de leitura: `GET /v3/b/{BIN_ID}/latest`
 - Endpoint de escrita: `PUT /v3/b/{BIN_ID}`
 - Header obrigatorio: `X-Master-Key`
