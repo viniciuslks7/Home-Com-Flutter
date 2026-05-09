@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 
 import 'package:http/http.dart' as http;
 
@@ -21,148 +22,97 @@ class ProductFormPayload {
 }
 
 class ProductRepository {
-  static const String _jsonBinId = String.fromEnvironment(
-    'AURORA_JSONBIN_ID',
-    defaultValue: '69e17dd4856a682189414e06',
-  );
-  static const String _jsonBinMasterKey = String.fromEnvironment(
-    'AURORA_JSONBIN_MASTER_KEY',
-  );
+  static const String _mockApiBase =
+      'https://69fe16e28c70b15fa3ca33e9.mockapi.io/products/products';
 
+  /// Lista todos os produtos do MockAPI.
   Future<List<Product>> listProducts() async {
-    final records = await _readJsonBinRecords();
-    return records.map(Product.fromJsonRecord).toList(growable: false);
+    final uri = Uri.parse(_mockApiBase);
+    final response = await http.get(uri);
+
+    if (response.statusCode == 200) {
+      final decoded = jsonDecode(response.body);
+      if (decoded is List) {
+        return decoded
+            .map((item) => Product.fromJsonRecord(_toStringDynamicMap(item)))
+            .toList();
+      }
+    } else if (response.statusCode == 404) {
+      debugPrint(
+        'MockAPI: Nenhum produto encontrado (404). '
+        'Cadastre produtos pela tela de Produtos do app.',
+      );
+      return [];
+    }
+
+    throw StateError(
+      'Falha ao carregar produtos do MockAPI (HTTP ${response.statusCode}).',
+    );
   }
 
+  /// Cria um novo produto no MockAPI.
   Future<void> createProduct(ProductFormPayload payload) async {
-    final records = await _readJsonBinRecords();
-    records.add(<String, dynamic>{
-      'id': _nextProductId(),
+    final uri = Uri.parse(_mockApiBase);
+    final body = jsonEncode(<String, dynamic>{
       'nome': payload.name,
       'marca': payload.brand,
       'descricao': payload.description,
-      'preco': payload.price,
+      'preco': payload.price.toString(),
       'imagem': payload.imageUrl ?? '',
     });
-    await _writeJsonBinRecords(records);
-  }
 
-  Future<void> updateProduct(
-    Product product,
-    ProductFormPayload payload,
-  ) async {
-    final records = await _readJsonBinRecords();
-    final index = records.indexWhere(
-      (item) => _normalizeId(item['id']) == product.id,
-    );
-    if (index < 0) {
-      throw StateError('Produto "${product.name}" nao encontrado no JsonBin.');
-    }
-
-    records[index] = <String, dynamic>{
-      'id': product.id,
-      'nome': payload.name,
-      'marca': payload.brand,
-      'descricao': payload.description,
-      'preco': payload.price,
-      'imagem': payload.imageUrl ?? '',
-    };
-    await _writeJsonBinRecords(records);
-  }
-
-  Future<void> deleteProduct(Product product) async {
-    final records = await _readJsonBinRecords();
-    final originalLength = records.length;
-    records.removeWhere((item) => _normalizeId(item['id']) == product.id);
-
-    if (records.length == originalLength) {
-      throw StateError('Produto "${product.name}" nao encontrado no JsonBin.');
-    }
-
-    await _writeJsonBinRecords(records);
-  }
-
-  Future<List<Map<String, dynamic>>> _readJsonBinRecords() async {
-    _ensureJsonBinConfig();
-
-    final uri = Uri.parse('https://api.jsonbin.io/v3/b/$_jsonBinId/latest');
-    final response = await http.get(uri, headers: _jsonBinHeaders);
-
-    if (response.statusCode != 200) {
-      throw StateError(
-        'Falha ao carregar produtos do JsonBin (HTTP ${response.statusCode}).',
-      );
-    }
-
-    final decoded = jsonDecode(response.body);
-    return _extractRecords(decoded);
-  }
-
-  Future<void> _writeJsonBinRecords(List<Map<String, dynamic>> records) async {
-    _ensureJsonBinConfig();
-
-    final uri = Uri.parse('https://api.jsonbin.io/v3/b/$_jsonBinId');
-    final response = await http.put(
+    final response = await http.post(
       uri,
-      headers: <String, String>{
-        ..._jsonBinHeaders,
-        'Content-Type': 'application/json',
-      },
-      body: jsonEncode(records),
+      headers: {'Content-Type': 'application/json'},
+      body: body,
     );
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw StateError(
-        'Falha ao salvar produtos no JsonBin (HTTP ${response.statusCode}).',
+        'Falha ao criar produto no MockAPI (HTTP ${response.statusCode}).',
       );
     }
   }
 
-  void _ensureJsonBinConfig() {
-    if (_jsonBinId.isEmpty) {
-      throw StateError('Defina AURORA_JSONBIN_ID para usar o catalogo.');
-    }
-    if (_jsonBinMasterKey.isEmpty) {
-      throw StateError(
-        'Defina AURORA_JSONBIN_MASTER_KEY via --dart-define para usar CRUD JsonBin.',
-      );
-    }
-  }
+  /// Atualiza um produto existente no MockAPI.
+  Future<void> updateProduct(Product product, ProductFormPayload payload) async {
+    final uri = Uri.parse('$_mockApiBase/${product.id}');
+    final body = jsonEncode(<String, dynamic>{
+      'nome': payload.name,
+      'marca': payload.brand,
+      'descricao': payload.description,
+      'preco': payload.price.toString(),
+      'imagem': payload.imageUrl ?? '',
+    });
 
-  Map<String, String> get _jsonBinHeaders => <String, String>{
-    'X-Master-Key': _jsonBinMasterKey,
-  };
-
-  String _nextProductId() {
-    final now = DateTime.now().millisecondsSinceEpoch;
-    return 'AUR-$now';
-  }
-
-  String _normalizeId(Object? value) => (value ?? '').toString().trim();
-
-  List<Map<String, dynamic>> _extractRecords(Object? decoded) {
-    if (decoded is List) {
-      return decoded.map(_toStringDynamicMap).toList(growable: false);
-    }
-
-    if (decoded is Map<String, dynamic>) {
-      final record = decoded['record'];
-      if (record is List) {
-        return record.map(_toStringDynamicMap).toList(growable: true);
-      }
-      if (record is Map<String, dynamic>) {
-        return <Map<String, dynamic>>[_toStringDynamicMap(record)];
-      }
-    }
-
-    throw const FormatException(
-      'Resposta JsonBin invalida. Esperado array de produtos no "record".',
+    final response = await http.put(
+      uri,
+      headers: {'Content-Type': 'application/json'},
+      body: body,
     );
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw StateError(
+        'Falha ao atualizar produto no MockAPI (HTTP ${response.statusCode}).',
+      );
+    }
+  }
+
+  /// Deleta um produto do MockAPI.
+  Future<void> deleteProduct(Product product) async {
+    final uri = Uri.parse('$_mockApiBase/${product.id}');
+    final response = await http.delete(uri);
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw StateError(
+        'Falha ao deletar produto no MockAPI (HTTP ${response.statusCode}).',
+      );
+    }
   }
 
   Map<String, dynamic> _toStringDynamicMap(Object? item) {
     if (item is! Map) {
-      throw const FormatException('Item de produto invalido no JsonBin.');
+      throw const FormatException('Item de produto invalido.');
     }
 
     final mapped = <String, dynamic>{};
