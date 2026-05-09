@@ -227,7 +227,7 @@ class _ProductsSectionState extends State<ProductsSection> {
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: Text(
-                  'Erro ao carregar produtos: ${_readableError(snapshot.error!, 'Falha ao carregar catalogo JsonBin.')}',
+                  'Erro ao carregar produtos: ${_readableError(snapshot.error!, 'Falha ao carregar catalogo MockAPI.')}',
                   textAlign: TextAlign.center,
                 ),
               ),
@@ -258,7 +258,7 @@ class _ProductsSectionState extends State<ProductsSection> {
                           const Icon(Icons.inventory_2_outlined, size: 36),
                           const SizedBox(height: 10),
                           Text(
-                            'Nenhum produto cadastrado no JsonBin.',
+                            'Nenhum produto cadastrado no MockAPI.',
                             style: Theme.of(context).textTheme.titleMedium,
                             textAlign: TextAlign.center,
                           ),
@@ -353,7 +353,7 @@ class _ProductsHeader extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             const Text(
-              'CRUD de produtos via JsonBin para simulacao de compras.',
+              'CRUD de produtos via MockAPI para simulacao de compras.',
             ),
             const SizedBox(height: 14),
             Wrap(
@@ -370,7 +370,7 @@ class _ProductsHeader extends StatelessWidget {
                 ),
                 const Chip(
                   avatar: Icon(Icons.cloud_done_outlined, size: 18),
-                  label: Text('Fonte: JsonBin'),
+                  label: Text('Fonte: MockAPI'),
                 ),
               ],
             ),

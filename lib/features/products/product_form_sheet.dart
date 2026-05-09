@@ -196,7 +196,7 @@ class _ProductFormSheetState extends State<_ProductFormSheet> {
                   controller: _imageUrlController,
                   keyboardType: TextInputType.url,
                   decoration: const InputDecoration(
-                    labelText: 'URL da imagem (Unsplash)',
+                    labelText: 'URL da imagem (qualquer link HTTP)',
                   ),
                   validator: (value) {
                     final raw = (value ?? '').trim();
