@@ -23,19 +23,18 @@
 2. Autentica em Firebase Auth.
 3. Navega para `HomePage` removendo rotas anteriores.
 
-## 2. Fluxo de catalogo e CRUD (JsonBin)
+## 2. Fluxo de catalogo e CRUD (MockAPI)
 
 ### Leitura de catalogo
 1. `StorefrontSection` e `ProductsSection` chamam `ProductRepository.listProducts()`.
-2. Repositorio valida `AURORA_JSONBIN_MASTER_KEY`.
-3. Faz `GET` no JsonBin.
-4. Converte payload para `Product.fromJsonRecord`.
+2. Faz `GET` no MockAPI.
+3. Converte payload JSON para objetos `Product`.
 
 ### Criacao de produto
 1. Usuario abre formulario (`showProductFormSheet`).
 2. UI valida campos obrigatorios e preco > 0.
 3. `createProduct` le registros atuais.
-4. Adiciona novo item e faz `PUT` no JsonBin.
+4. Adiciona novo item e faz `PUT` no MockAPI.
 
 ### Edicao de produto
 1. UI abre formulario com dados iniciais.
@@ -45,7 +44,7 @@
 ### Exclusao de produto
 1. UI confirma exclusao.
 2. `deleteProduct` remove item por `id`.
-3. Regrava bin via `PUT`.
+3. Faz `DELETE` no endpoint do produto no MockAPI.
 
 ## 3. Fluxo de loja e carrinho
 
@@ -68,13 +67,12 @@
 
 ## 5. Fluxos de erro relevantes
 
-- Falta de chave JsonBin -> `StateError` com mensagem orientativa.
-- HTTP nao 2xx no JsonBin -> erro de falha de leitura/escrita.
+- HTTP nao 2xx no MockAPI -> erro de falha de leitura/escrita.
 - Erro de parse no payload -> `FormatException`.
 - Erros de Firebase Auth/Firestore -> feedback em SnackBar.
 
 ## 6. Limites funcionais conhecidos
 
 - Pedidos nao sao persistidos em backend.
-- Catalogo depende da disponibilidade do JsonBin.
+- Catalogo depende da disponibilidade do MockAPI.
 - `firebase_options.dart` atual contempla web; outras plataformas exigem `flutterfire configure`.
