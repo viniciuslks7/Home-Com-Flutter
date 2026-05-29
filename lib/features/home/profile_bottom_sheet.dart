@@ -1,52 +1,58 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:mask_text_input_formatter/mask_text_input_formatter.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_spacing.dart';
 import '../../core/utils/form_utils.dart';
+import '../auth/data/auth_service.dart';
+import '../profile/data/profile_repository.dart';
+import '../profile/view_model/profile_view_model.dart';
 import 'profile_photo_controller.dart';
 
 class ProfileUpdateResult {
-  const ProfileUpdateResult({
-    required this.profileUpdated,
-    required this.message,
-  });
+  const ProfileUpdateResult({required this.profileUpdated, required this.message});
 
   final bool profileUpdated;
   final String message;
 }
 
-class ProfileBottomSheet extends StatefulWidget {
+class ProfileBottomSheet extends StatelessWidget {
   const ProfileBottomSheet({super.key});
 
   @override
-  State<ProfileBottomSheet> createState() => _ProfileBottomSheetState();
+  Widget build(BuildContext context) {
+    return ChangeNotifierProvider(
+      create: (ctx) =>
+          ProfileViewModel(ctx.read<AuthService>(), ctx.read<ProfileRepository>()),
+      child: const _ProfileSheetBody(),
+    );
+  }
 }
 
-class _ProfileBottomSheetState extends State<ProfileBottomSheet> {
-  final _formKey = GlobalKey<FormState>();
+class _ProfileSheetBody extends StatefulWidget {
+  const _ProfileSheetBody();
 
+  @override
+  State<_ProfileSheetBody> createState() => _ProfileSheetBodyState();
+}
+
+class _ProfileSheetBodyState extends State<_ProfileSheetBody> {
+  final _formKey = GlobalKey<FormState>();
   final _nomeController = TextEditingController();
   final _telefoneController = TextEditingController();
   final _emailController = TextEditingController();
+  final _currentPasswordController = TextEditingController();
+  final _newPasswordController = TextEditingController();
 
   final _phoneMaskFormatter = MaskTextInputFormatter(
     mask: '(##) #####-####',
     filter: {'#': RegExp(r'[0-9]')},
   );
 
-  bool _isSaving = false;
   bool _initialized = false;
-
   bool _isEditingName = false;
   bool _isEditingPhone = false;
   bool _isChangingPassword = false;
-
-  final _currentPasswordController = TextEditingController();
-  final _newPasswordController = TextEditingController();
-
   bool _showCurrentPassword = false;
   bool _showNewPassword = false;
 
@@ -60,146 +66,87 @@ class _ProfileBottomSheetState extends State<ProfileBottomSheet> {
     super.dispose();
   }
 
-  void _initializeForm(User user, Map<String, dynamic> data) {
+  void _initializeForm(ProfileViewModel vm, Map<String, dynamic> data) {
     if (_initialized) return;
 
     final nome = (data['nome'] as String?)?.trim();
     final telefone = (data['telefone'] as String?)?.trim();
 
-    _nomeController.text = nome?.isNotEmpty == true
-        ? nome!
-        : (user.displayName ?? '');
+    _nomeController.text = nome?.isNotEmpty == true ? nome! : vm.displayName;
 
     final telefoneDigits = AppFormSanitizer.digitsOnly(telefone ?? '');
     _telefoneController.text = telefoneDigits.isEmpty
         ? ''
         : _phoneMaskFormatter.maskText(telefoneDigits);
 
-    _emailController.text = (user.email ?? '').toLowerCase();
-
+    _emailController.text = vm.email;
     _initialized = true;
   }
 
-  Future<void> _saveProfile(User user) async {
+  Future<void> _save(ProfileViewModel vm) async {
     if (!_formKey.currentState!.validate()) return;
 
-    setState(() => _isSaving = true);
+    final error = await vm.saveProfile(
+      nome: _nomeController.text.trim(),
+      telefone: _telefoneController.text.trim(),
+    );
+    if (!mounted) return;
 
-    final nome = _nomeController.text.trim();
-    final telefone = _telefoneController.text.trim();
-    final email = (user.email ?? '').toLowerCase();
-
-    try {
-      await FirebaseFirestore.instance
-          .collection('usuarios')
-          .doc(user.uid)
-          .set({
-            'nome': nome,
-            'telefone': telefone,
-            'email': email,
-            'atualizadoEm': FieldValue.serverTimestamp(),
-          }, SetOptions(merge: true));
-
-      if (user.displayName != nome) {
-        await user.updateDisplayName(nome);
-      }
-
-      await user.reload();
-      if (!mounted) return;
-
+    if (error == null) {
       Navigator.of(context).pop(
         const ProfileUpdateResult(
           profileUpdated: true,
           message: 'Perfil atualizado com sucesso.',
         ),
       );
-    } on FirebaseAuthException catch (e) {
-      if (!mounted) return;
+    } else {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('Erro: ${e.message ?? e.code}')));
-    } on FirebaseException catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Erro do BD: ${e.message ?? e.code}')),
-      );
-    } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Não foi possível atualizar o perfil.')),
-      );
-    } finally {
-      if (mounted) setState(() => _isSaving = false);
+      ).showSnackBar(SnackBar(content: Text(error)));
     }
   }
 
-  Future<void> _updatePassword() async {
-    final user = FirebaseAuth.instance.currentUser;
-    if (user == null || user.email == null) return;
+  Future<void> _changePassword(ProfileViewModel vm) async {
+    final current = _currentPasswordController.text.trim();
+    final next = _newPasswordController.text.trim();
 
-    final currentPass = _currentPasswordController.text.trim();
-    final newPass = _newPasswordController.text.trim();
-
-    if (currentPass.isEmpty || newPass.isEmpty) {
+    if (current.isEmpty || next.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Preencha as senhas corretamente.')),
       );
       return;
     }
-
-    if (newPass.length < 6) {
+    if (next.length < 6) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('A nova senha deve ter ao menos 6 caracteres.')),
+        const SnackBar(
+          content: Text('A nova senha deve ter ao menos 6 caracteres.'),
+        ),
       );
       return;
     }
 
-    setState(() => _isSaving = true);
+    final error = await vm.changePassword(current: current, next: next);
+    if (!mounted) return;
 
-    try {
-      // Re-autenticar para poder trocar a senha
-      AuthCredential credential = EmailAuthProvider.credential(
-        email: user.email!,
-        password: currentPass,
-      );
-
-      await user.reauthenticateWithCredential(credential);
-      await user.updatePassword(newPass);
-
-      if (!mounted) return;
+    if (error == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Senha alterada com sucesso!')),
       );
-      
       setState(() {
         _isChangingPassword = false;
         _currentPasswordController.clear();
         _newPasswordController.clear();
       });
-    } on FirebaseAuthException catch (e) {
-      if (!mounted) return;
-      String error = 'Erro ao alterar senha';
-      if (e.code == 'wrong-password') error = 'Senha atual incorreta.';
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
-    } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Não foi possível alterar a senha.')),
-      );
-    } finally {
-      if (mounted) setState(() => _isSaving = false);
+    } else {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error)));
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final user = FirebaseAuth.instance.currentUser;
-    if (user == null) {
-      return const Padding(
-        padding: EdgeInsets.all(20),
-        child: Text('Nenhum usuário logado.'),
-      );
-    }
+    final vm = context.watch<ProfileViewModel>();
 
     return DraggableScrollableSheet(
       initialChildSize: 0.86,
@@ -207,19 +154,15 @@ class _ProfileBottomSheetState extends State<ProfileBottomSheet> {
       maxChildSize: 0.95,
       expand: false,
       builder: (context, scrollController) {
-        return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-          stream: FirebaseFirestore.instance
-              .collection('usuarios')
-              .doc(user.uid)
-              .snapshots(),
+        return StreamBuilder<Map<String, dynamic>>(
+          stream: vm.watch(),
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting &&
                 !_initialized) {
               return const Center(child: CircularProgressIndicator());
             }
 
-            final data = snapshot.data?.data() ?? <String, dynamic>{};
-            _initializeForm(user, data);
+            _initializeForm(vm, snapshot.data ?? const <String, dynamic>{});
 
             final theme = Theme.of(context);
             final scheme = theme.colorScheme;
@@ -244,14 +187,17 @@ class _ProfileBottomSheetState extends State<ProfileBottomSheet> {
                     child: Container(
                       width: 44,
                       height: 4,
-                      margin: const EdgeInsets.only(bottom: AppSpacing.xl, top: AppSpacing.sm),
+                      margin: const EdgeInsets.only(
+                        bottom: AppSpacing.xl,
+                        top: AppSpacing.sm,
+                      ),
                       decoration: BoxDecoration(
                         color: scheme.outlineVariant,
                         borderRadius: BorderRadius.circular(AppRadius.pill),
                       ),
                     ),
                   ),
-                  Center(child: _ProfileAvatar(uid: user.uid)),
+                  Center(child: _ProfileAvatar(uid: vm.uid)),
                   const SizedBox(height: AppSpacing.xl),
                   Text('Meu perfil', style: theme.textTheme.headlineSmall),
                   const SizedBox(height: AppSpacing.xs),
@@ -261,7 +207,7 @@ class _ProfileBottomSheetState extends State<ProfileBottomSheet> {
                       color: scheme.onSurfaceVariant,
                     ),
                   ),
-                  if (_isSaving) ...[
+                  if (vm.isSaving) ...[
                     const SizedBox(height: AppSpacing.md),
                     const LinearProgressIndicator(),
                   ],
@@ -311,9 +257,7 @@ class _ProfileBottomSheetState extends State<ProfileBottomSheet> {
                         SizedBox(
                           width: double.infinity,
                           child: FilledButton(
-                            onPressed: _isSaving
-                                ? null
-                                : () => _saveProfile(user),
+                            onPressed: vm.isSaving ? null : () => _save(vm),
                             child: const Text('Salvar alterações'),
                           ),
                         ),
@@ -331,71 +275,21 @@ class _ProfileBottomSheetState extends State<ProfileBottomSheet> {
                             ),
                           )
                         else
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Alterar senha',
-                                style: theme.textTheme.titleMedium,
-                              ),
-                              const SizedBox(height: AppSpacing.lg),
-                              TextFormField(
-                                controller: _currentPasswordController,
-                                obscureText: !_showCurrentPassword,
-                                decoration: InputDecoration(
-                                  labelText: 'Senha atual',
-                                  prefixIcon: const Icon(Icons.lock_outline),
-                                  suffixIcon: IconButton(
-                                    icon: Icon(
-                                      _showCurrentPassword
-                                          ? Icons.visibility
-                                          : Icons.visibility_off,
-                                    ),
-                                    onPressed: () => setState(() =>
-                                        _showCurrentPassword =
-                                            !_showCurrentPassword),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: AppSpacing.md),
-                              TextFormField(
-                                controller: _newPasswordController,
-                                obscureText: !_showNewPassword,
-                                decoration: InputDecoration(
-                                  labelText: 'Nova senha',
-                                  prefixIcon: const Icon(Icons.lock_outline),
-                                  suffixIcon: IconButton(
-                                    icon: Icon(
-                                      _showNewPassword
-                                          ? Icons.visibility
-                                          : Icons.visibility_off,
-                                    ),
-                                    onPressed: () => setState(() =>
-                                        _showNewPassword = !_showNewPassword),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: AppSpacing.lg),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: OutlinedButton(
-                                      onPressed: () => setState(
-                                          () => _isChangingPassword = false),
-                                      child: const Text('Cancelar'),
-                                    ),
-                                  ),
-                                  const SizedBox(width: AppSpacing.md),
-                                  Expanded(
-                                    child: FilledButton(
-                                      onPressed:
-                                          _isSaving ? null : _updatePassword,
-                                      child: const Text('Confirmar'),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
+                          _PasswordSection(
+                            currentController: _currentPasswordController,
+                            newController: _newPasswordController,
+                            showCurrent: _showCurrentPassword,
+                            showNew: _showNewPassword,
+                            isSaving: vm.isSaving,
+                            onToggleCurrent: () => setState(
+                              () => _showCurrentPassword = !_showCurrentPassword,
+                            ),
+                            onToggleNew: () => setState(
+                              () => _showNewPassword = !_showNewPassword,
+                            ),
+                            onCancel: () =>
+                                setState(() => _isChangingPassword = false),
+                            onConfirm: () => _changePassword(vm),
                           ),
                       ],
                     ),
@@ -406,6 +300,85 @@ class _ProfileBottomSheetState extends State<ProfileBottomSheet> {
           },
         );
       },
+    );
+  }
+}
+
+class _PasswordSection extends StatelessWidget {
+  const _PasswordSection({
+    required this.currentController,
+    required this.newController,
+    required this.showCurrent,
+    required this.showNew,
+    required this.isSaving,
+    required this.onToggleCurrent,
+    required this.onToggleNew,
+    required this.onCancel,
+    required this.onConfirm,
+  });
+
+  final TextEditingController currentController;
+  final TextEditingController newController;
+  final bool showCurrent;
+  final bool showNew;
+  final bool isSaving;
+  final VoidCallback onToggleCurrent;
+  final VoidCallback onToggleNew;
+  final VoidCallback onCancel;
+  final VoidCallback onConfirm;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Alterar senha', style: theme.textTheme.titleMedium),
+        const SizedBox(height: AppSpacing.lg),
+        TextFormField(
+          controller: currentController,
+          obscureText: !showCurrent,
+          decoration: InputDecoration(
+            labelText: 'Senha atual',
+            prefixIcon: const Icon(Icons.lock_outline),
+            suffixIcon: IconButton(
+              icon: Icon(showCurrent ? Icons.visibility : Icons.visibility_off),
+              onPressed: onToggleCurrent,
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        TextFormField(
+          controller: newController,
+          obscureText: !showNew,
+          decoration: InputDecoration(
+            labelText: 'Nova senha',
+            prefixIcon: const Icon(Icons.lock_outline),
+            suffixIcon: IconButton(
+              icon: Icon(showNew ? Icons.visibility : Icons.visibility_off),
+              onPressed: onToggleNew,
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton(
+                onPressed: onCancel,
+                child: const Text('Cancelar'),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: FilledButton(
+                onPressed: isSaving ? null : onConfirm,
+                child: const Text('Confirmar'),
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }
