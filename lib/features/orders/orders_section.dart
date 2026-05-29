@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_colors.dart';
@@ -26,7 +27,10 @@ class OrdersSection extends StatelessWidget {
       padding: const EdgeInsets.all(AppSpacing.lg),
       itemCount: orders.length,
       separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
-      itemBuilder: (context, index) => _OrderCard(order: orders[index]),
+      itemBuilder: (context, index) => _OrderCard(order: orders[index])
+          .animate()
+          .fadeIn(duration: 280.ms, delay: ((index % 10) * 50).ms)
+          .slideX(begin: 0.1, end: 0, curve: Curves.easeOut),
     );
   }
 }

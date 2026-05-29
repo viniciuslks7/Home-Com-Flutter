@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_colors.dart';
@@ -109,7 +110,11 @@ class _ProductGrid extends StatelessWidget {
         mainAxisSpacing: AppSpacing.lg,
       ),
       itemCount: products.length,
-      itemBuilder: (context, index) => _ProductCard(product: products[index]),
+      itemBuilder: (context, index) =>
+          _ProductCard(product: products[index])
+              .animate()
+              .fadeIn(duration: 280.ms, delay: ((index % 12) * 40).ms)
+              .slideY(begin: 0.12, end: 0, curve: Curves.easeOut),
     );
   }
 }
@@ -133,15 +138,7 @@ class _ProductCard extends StatelessWidget {
             ?.quantity ??
         0;
 
-    return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: 1),
-      duration: AppDurations.base,
-      curve: AppDurations.easeOut,
-      builder: (context, t, child) => Opacity(
-        opacity: t,
-        child: Transform.translate(offset: Offset(0, (1 - t) * 16), child: child),
-      ),
-      child: Card(
+    return Card(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -221,8 +218,7 @@ class _ProductCard extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
+      );
   }
 }
 

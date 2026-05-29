@@ -1,6 +1,8 @@
+import 'package:animations/animations.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_spacing.dart';
@@ -132,12 +134,23 @@ class _HomePageState extends State<HomePage> {
       ),
       body: SafeArea(
         child: ResponsiveCenter(
-          child: switch (_selectedSection) {
-            _MenuSection.compras => const OrdersSection(),
-            _MenuSection.admin => const ProductsSection(),
-            _MenuSection.loja ||
-            _MenuSection.perfil => const StorefrontSection(),
-          },
+          child: PageTransitionSwitcher(
+            transitionBuilder: (child, primaryAnimation, secondaryAnimation) =>
+                FadeThroughTransition(
+                  animation: primaryAnimation,
+                  secondaryAnimation: secondaryAnimation,
+                  child: child,
+                ),
+            child: KeyedSubtree(
+              key: ValueKey(_selectedSection),
+              child: switch (_selectedSection) {
+                _MenuSection.compras => const OrdersSection(),
+                _MenuSection.admin => const ProductsSection(),
+                _MenuSection.loja ||
+                _MenuSection.perfil => const StorefrontSection(),
+              },
+            ),
+          ),
         ),
       ),
       floatingActionButton:
@@ -172,23 +185,32 @@ class _CartButton extends StatelessWidget {
           Positioned(
             right: 6,
             top: 6,
-            child: Container(
-              padding: const EdgeInsets.all(4),
-              constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
-              decoration: BoxDecoration(
-                color: scheme.error,
-                shape: BoxShape.circle,
-              ),
-              child: Text(
-                '$count',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.bold,
-                  color: scheme.onError,
+            child:
+                Container(
+                  padding: const EdgeInsets.all(4),
+                  constraints: const BoxConstraints(
+                    minWidth: 18,
+                    minHeight: 18,
+                  ),
+                  decoration: BoxDecoration(
+                    color: scheme.error,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Text(
+                    '$count',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                      color: scheme.onError,
+                    ),
+                  ),
+                ).animate(key: ValueKey(count)).scaleXY(
+                  begin: 1.5,
+                  end: 1,
+                  duration: 250.ms,
+                  curve: Curves.easeOutBack,
                 ),
-              ),
-            ),
           ),
       ],
     );
