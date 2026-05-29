@@ -4,10 +4,13 @@ import 'package:provider/provider.dart';
 
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_controller.dart';
+import 'features/auth/data/auth_service.dart';
 import 'features/auth/landing_page.dart';
+import 'features/auth/view_model/auth_view_model.dart';
+import 'features/cart/cart_provider.dart';
 import 'features/home/home_page.dart';
 import 'features/home/profile_photo_controller.dart';
-import 'features/cart/cart_provider.dart';
+import 'features/profile/data/profile_repository.dart';
 
 class AuroraApp extends StatelessWidget {
   const AuroraApp({super.key});
@@ -16,6 +19,14 @@ class AuroraApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
+        // Camada de dados (services / repositories).
+        Provider<AuthService>(create: (_) => AuthService()),
+        Provider<ProfileRepository>(create: (_) => ProfileRepository()),
+        // ViewModels e estado global.
+        ChangeNotifierProvider(
+          create: (ctx) =>
+              AuthViewModel(ctx.read<AuthService>(), ctx.read<ProfileRepository>()),
+        ),
         ChangeNotifierProvider(create: (_) => CartProvider()),
         ChangeNotifierProvider(create: (_) => ThemeController()),
         ChangeNotifierProvider(create: (_) => ProfilePhotoController()),
@@ -43,7 +54,7 @@ class _AuthGate extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<User?>(
-      stream: FirebaseAuth.instance.authStateChanges(),
+      stream: context.read<AuthService>().authStateChanges(),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Scaffold(

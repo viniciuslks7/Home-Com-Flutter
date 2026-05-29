@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/theme_controller.dart';
+import '../auth/data/auth_service.dart';
 import '../auth/landing_page.dart';
 import '../cart/cart_provider.dart';
 import '../cart/checkout_sheet.dart';
@@ -35,7 +36,7 @@ class _HomePageState extends State<HomePage> {
   @override
   void initState() {
     super.initState();
-    final user = FirebaseAuth.instance.currentUser;
+    final user = context.read<AuthService>().currentUser;
     if (user != null) {
       context.read<ProfilePhotoController>().ensureLoaded(user.uid);
     }
@@ -113,7 +114,7 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    final user = FirebaseAuth.instance.currentUser;
+    final user = context.read<AuthService>().currentUser;
     final cartItemCount = context.watch<CartProvider>().itemCount;
 
     return Scaffold(
@@ -366,8 +367,9 @@ class _AppDrawer extends StatelessWidget {
                 onTap: () async {
                   HapticFeedback.heavyImpact();
                   final navigator = Navigator.of(context);
+                  final auth = context.read<AuthService>();
                   navigator.pop();
-                  await FirebaseAuth.instance.signOut();
+                  await auth.signOut();
                   navigator.pushAndRemoveUntil(
                     MaterialPageRoute<void>(builder: (_) => const LandingPage()),
                     (route) => false,

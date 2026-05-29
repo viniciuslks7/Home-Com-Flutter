@@ -1,11 +1,11 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mask_text_input_formatter/mask_text_input_formatter.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/theme/app_spacing.dart';
 import '../../core/utils/form_utils.dart';
+import 'view_model/auth_view_model.dart';
 
 class RegisterPage extends StatefulWidget {
   const RegisterPage({super.key});
@@ -26,8 +26,6 @@ class _RegisterPageState extends State<RegisterPage> {
     filter: {'#': RegExp(r'[0-9]')},
   );
 
-  bool _isLoading = false;
-
   @override
   void dispose() {
     _nomeController.dispose();
@@ -42,110 +40,28 @@ class _RegisterPageState extends State<RegisterPage> {
       return;
     }
 
-    setState(() {
-      _isLoading = true;
-    });
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
 
-    final email = _emailController.text.trim().toLowerCase();
-    final nome = _nomeController.text.trim();
-    final telefone = _telefoneController.text.trim();
+    final error = await context.read<AuthViewModel>().register(
+      nome: _nomeController.text.trim(),
+      telefone: _telefoneController.text.trim(),
+      email: _emailController.text,
+      password: _senhaController.text,
+    );
+    if (!mounted) return;
 
-    try {
-      final credential = await FirebaseAuth.instance
-          .createUserWithEmailAndPassword(
-            email: email,
-            password: _senhaController.text,
-          );
-
-      final user = credential.user;
-      if (user == null) {
-        throw FirebaseAuthException(
-          code: 'user-null',
-          message: 'Usuario nao retornado pelo Firebase.',
-        );
-      }
-
-      await user.updateDisplayName(nome);
-
-      await FirebaseFirestore.instance
-          .collection('usuarios')
-          .doc(user.uid)
-          .set({
-            'uid': user.uid,
-            'nome': nome,
-            'telefone': telefone,
-            'email': email,
-            'criadoEm': FieldValue.serverTimestamp(),
-          });
-
-      if (!mounted) {
-        return;
-      }
-
-      ScaffoldMessenger.of(context).showSnackBar(
+    if (error == null) {
+      messenger.showSnackBar(
         const SnackBar(
           content: Text(
             'Cadastro realizado com sucesso. Faca login para continuar.',
           ),
         ),
       );
-
-      await FirebaseAuth.instance.signOut();
-
-      if (!mounted) {
-        return;
-      }
-
-      Navigator.of(context).popUntil((route) => route.isFirst);
-    } on FirebaseAuthException catch (e) {
-      if (!mounted) {
-        return;
-      }
-
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(_mapAuthErrorMessage(e))));
-    } on FirebaseException catch (e) {
-      if (!mounted) {
-        return;
-      }
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Nao foi possivel salvar no Firestore: ${e.message ?? e.code}',
-          ),
-        ),
-      );
-    } catch (_) {
-      if (!mounted) {
-        return;
-      }
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Falha ao cadastrar. Tente novamente.')),
-      );
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
-      }
-    }
-  }
-
-  String _mapAuthErrorMessage(FirebaseAuthException exception) {
-    switch (exception.code) {
-      case 'email-already-in-use':
-        return 'Este email ja esta em uso.';
-      case 'invalid-email':
-        return 'Email invalido.';
-      case 'operation-not-allowed':
-        return 'Metodo de login por email/senha nao habilitado no Firebase Auth.';
-      case 'weak-password':
-        return 'Senha muito fraca. Use ao menos 6 caracteres.';
-      default:
-        return 'Erro no cadastro: ${exception.message ?? exception.code}';
+      navigator.popUntil((route) => route.isFirst);
+    } else {
+      messenger.showSnackBar(SnackBar(content: Text(error)));
     }
   }
 
@@ -153,6 +69,7 @@ class _RegisterPageState extends State<RegisterPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final isLoading = context.watch<AuthViewModel>().isLoading;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Cadastrar')),
@@ -226,8 +143,9 @@ class _RegisterPageState extends State<RegisterPage> {
                           ),
                           inputFormatters: [_phoneMaskFormatter],
                           validator: (value) {
-                            final digits =
-                                AppFormSanitizer.digitsOnly(value ?? '');
+                            final digits = AppFormSanitizer.digitsOnly(
+                              value ?? '',
+                            );
                             if (!AppFormRegex.telefone.hasMatch(digits)) {
                               return 'Telefone invalido';
                             }
@@ -276,8 +194,8 @@ class _RegisterPageState extends State<RegisterPage> {
                         const SizedBox(height: AppSpacing.xl),
                         FilledButton(
                           key: const ValueKey('btnCadastrarForm'),
-                          onPressed: _isLoading ? null : _cadastrar,
-                          child: _isLoading
+                          onPressed: isLoading ? null : _cadastrar,
+                          child: isLoading
                               ? SizedBox(
                                   height: 20,
                                   width: 20,

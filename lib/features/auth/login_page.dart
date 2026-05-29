@@ -1,11 +1,12 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 import 'package:rive/rive.dart' hide Image;
 
 import '../../core/theme/app_spacing.dart';
 import '../../core/utils/form_utils.dart';
 import '../home/home_page.dart';
+import 'view_model/auth_view_model.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -20,7 +21,6 @@ class _LoginPageState extends State<LoginPage> {
   final _senhaController = TextEditingController();
   final _emailFocus = FocusNode();
   final _senhaFocus = FocusNode();
-  bool _isLoading = false;
 
   // Inputs da state machine do coelho Rive (bunny_login.riv / "State Machine 1").
   SMINumber? _eyeTrack;
@@ -89,74 +89,25 @@ class _LoginPageState extends State<LoginPage> {
       return;
     }
 
-    setState(() {
-      _isLoading = true;
-    });
+    final error = await context.read<AuthViewModel>().signIn(
+      email: _emailController.text,
+      password: _senhaController.text,
+    );
+    if (!mounted) return;
 
-    try {
-      await FirebaseAuth.instance.signInWithEmailAndPassword(
-        email: _emailController.text.trim().toLowerCase(),
-        password: _senhaController.text,
-      );
-
+    if (error == null) {
       _trigSuccess?.fire();
-
-      if (!mounted) {
-        return;
-      }
-
       Navigator.pushAndRemoveUntil(
         context,
         MaterialPageRoute<void>(builder: (_) => const HomePage()),
         (route) => false,
       );
-    } on FirebaseAuthException catch (e) {
+    } else {
       _isPassword?.value = false;
       _trigFail?.fire();
-
-      if (!mounted) {
-        return;
-      }
-
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text(_mapAuthErrorMessage(e))));
-    } catch (_) {
-      _isPassword?.value = false;
-      _trigFail?.fire();
-
-      if (!mounted) {
-        return;
-      }
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Nao foi possivel entrar. Tente novamente.'),
-        ),
-      );
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
-      }
-    }
-  }
-
-  String _mapAuthErrorMessage(FirebaseAuthException exception) {
-    switch (exception.code) {
-      case 'invalid-email':
-        return 'Email invalido.';
-      case 'user-disabled':
-        return 'Usuario desabilitado.';
-      case 'user-not-found':
-      case 'wrong-password':
-      case 'invalid-credential':
-        return 'Email ou senha incorretos.';
-      case 'too-many-requests':
-        return 'Muitas tentativas. Tente novamente mais tarde.';
-      default:
-        return 'Erro ao autenticar: ${exception.message ?? exception.code}';
+      ).showSnackBar(SnackBar(content: Text(error)));
     }
   }
 
@@ -164,6 +115,7 @@ class _LoginPageState extends State<LoginPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final isLoading = context.watch<AuthViewModel>().isLoading;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Entrar')),
@@ -262,8 +214,8 @@ class _LoginPageState extends State<LoginPage> {
                         const SizedBox(height: AppSpacing.xl),
                         FilledButton(
                           key: const ValueKey('btnEntrarLogin'),
-                          onPressed: _isLoading ? null : _entrar,
-                          child: _isLoading
+                          onPressed: isLoading ? null : _entrar,
+                          child: isLoading
                               ? SizedBox(
                                   height: 20,
                                   width: 20,
