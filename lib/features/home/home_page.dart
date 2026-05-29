@@ -5,19 +5,17 @@ import 'package:provider/provider.dart';
 
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/theme_controller.dart';
+import '../../core/widgets/responsive_center.dart';
 import '../auth/data/auth_service.dart';
 import '../auth/landing_page.dart';
 import '../cart/cart_provider.dart';
 import '../cart/checkout_sheet.dart';
+import '../cart/widgets/checkout_success.dart';
 import '../orders/orders_section.dart';
 import '../products/products_section.dart';
 import 'profile_bottom_sheet.dart';
 import 'profile_photo_controller.dart';
 import 'storefront_section.dart';
-
-/// Largura maxima do conteudo em telas largas (web/desktop). Abaixo disso o
-/// layout ocupa a largura total (mobile).
-const double _kMaxContentWidth = 1100;
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -91,24 +89,15 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  void _openCheckout() {
-    showModalBottomSheet(
+  Future<void> _openCheckout() async {
+    final paid = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (context) => const CheckoutSheet(),
+      builder: (_) => const CheckoutSheet(),
     );
-  }
-
-  Widget _buildBody() {
-    switch (_selectedSection) {
-      case _MenuSection.compras:
-        return const OrdersSection();
-      case _MenuSection.admin:
-        return const ProductsSection();
-      case _MenuSection.loja:
-      case _MenuSection.perfil:
-        return const StorefrontSection();
+    if (paid == true && mounted) {
+      await showCheckoutSuccess(context);
     }
   }
 
@@ -142,13 +131,12 @@ class _HomePageState extends State<HomePage> {
         onSelect: _selectSection,
       ),
       body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final body = _buildBody();
-            if (constraints.maxWidth <= _kMaxContentWidth) return body;
-            return Center(
-              child: SizedBox(width: _kMaxContentWidth, child: body),
-            );
+        child: ResponsiveCenter(
+          child: switch (_selectedSection) {
+            _MenuSection.compras => const OrdersSection(),
+            _MenuSection.admin => const ProductsSection(),
+            _MenuSection.loja ||
+            _MenuSection.perfil => const StorefrontSection(),
           },
         ),
       ),

@@ -4,20 +4,33 @@ import 'package:provider/provider.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
+import '../../core/utils/formatters.dart';
+import '../../core/widgets/product_image.dart';
 import 'cart_provider.dart';
+import 'checkout_view_model.dart';
 
-class CheckoutSheet extends StatefulWidget {
+class CheckoutSheet extends StatelessWidget {
   const CheckoutSheet({super.key});
 
   @override
-  State<CheckoutSheet> createState() => _CheckoutSheetState();
+  Widget build(BuildContext context) {
+    return ChangeNotifierProvider(
+      create: (ctx) => CheckoutViewModel(ctx.read<CartProvider>()),
+      child: const _CheckoutView(),
+    );
+  }
 }
 
-class _CheckoutSheetState extends State<CheckoutSheet> {
-  int _installments = 1;
-  bool _processing = false;
-  final TextEditingController _cepController = TextEditingController();
-  final TextEditingController _couponController = TextEditingController();
+class _CheckoutView extends StatefulWidget {
+  const _CheckoutView();
+
+  @override
+  State<_CheckoutView> createState() => _CheckoutViewState();
+}
+
+class _CheckoutViewState extends State<_CheckoutView> {
+  final _cepController = TextEditingController();
+  final _couponController = TextEditingController();
 
   @override
   void dispose() {
@@ -26,48 +39,17 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
     super.dispose();
   }
 
-  String _formatPrice(double value) {
-    return 'R\$ ${value.toStringAsFixed(2).replaceAll('.', ',')}';
-  }
-
-  Future<void> _processPayment() async {
+  Future<void> _pay() async {
     HapticFeedback.heavyImpact();
-    setState(() => _processing = true);
-
-    await Future.delayed(const Duration(seconds: 2));
+    await context.read<CheckoutViewModel>().processPayment();
     if (!mounted) return;
-
-    context.read<CartProvider>().finalizeCheckout();
-    Navigator.of(context).pop();
-
-    final palette = context.palette;
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        icon: Icon(Icons.check_circle, color: palette.success, size: 56),
-        title: const Text('Pagamento aprovado'),
-        content: const Text(
-          'Obrigado por comprar conosco. Seu pedido está em processamento.',
-          textAlign: TextAlign.center,
-        ),
-        actionsAlignment: MainAxisAlignment.center,
-        actions: [
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Continuar'),
-          ),
-        ],
-      ),
-    );
+    Navigator.of(context).pop(true);
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-
+    final scheme = Theme.of(context).colorScheme;
     final cart = context.watch<CartProvider>();
-    final items = cart.items;
 
     return Container(
       decoration: BoxDecoration(
@@ -86,19 +68,32 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
             AppSpacing.xl,
             AppSpacing.xl,
           ),
-          child: items.isEmpty ? _empty(theme) : _content(context, cart),
+          child: cart.items.isEmpty
+              ? const _EmptyCart()
+              : _CartContent(
+                  cart: cart,
+                  cepController: _cepController,
+                  couponController: _couponController,
+                  onPay: _pay,
+                ),
         ),
       ),
     );
   }
+}
 
-  Widget _empty(ThemeData theme) {
+class _EmptyCart extends StatelessWidget {
+  const _EmptyCart();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return SizedBox(
       height: 240,
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          _DragHandle(),
+          const _DragHandle(),
           const Spacer(),
           Icon(
             Icons.shopping_cart_outlined,
@@ -112,11 +107,27 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
       ),
     );
   }
+}
 
-  Widget _content(BuildContext context, CartProvider cart) {
+class _CartContent extends StatelessWidget {
+  const _CartContent({
+    required this.cart,
+    required this.cepController,
+    required this.couponController,
+    required this.onPay,
+  });
+
+  final CartProvider cart;
+  final TextEditingController cepController;
+  final TextEditingController couponController;
+  final VoidCallback onPay;
+
+  @override
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final palette = context.palette;
+    final checkout = context.watch<CheckoutViewModel>();
 
     return ConstrainedBox(
       constraints: BoxConstraints(
@@ -126,7 +137,7 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          _DragHandle(),
+          const _DragHandle(),
           const SizedBox(height: AppSpacing.md),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -153,58 +164,33 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
             ),
           ),
           const Divider(),
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _cepController,
-                  decoration: const InputDecoration(
-                    hintText: 'CEP',
-                    isDense: true,
-                  ),
-                ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              FilledButton.tonal(
-                onPressed: () {
-                  HapticFeedback.lightImpact();
-                  cart.applyShipping(_cepController.text);
-                },
-                child: const Text('Frete'),
-              ),
-            ],
+          _FieldAction(
+            controller: cepController,
+            hint: 'CEP',
+            buttonLabel: 'Frete',
+            onPressed: () {
+              HapticFeedback.lightImpact();
+              cart.applyShipping(cepController.text);
+            },
           ),
           const SizedBox(height: AppSpacing.sm),
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _couponController,
-                  decoration: const InputDecoration(
-                    hintText: 'Cupom de desconto',
-                    isDense: true,
-                  ),
-                ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              FilledButton.tonal(
-                onPressed: () {
-                  HapticFeedback.lightImpact();
-                  cart.applyCoupon(_couponController.text);
-                },
-                child: const Text('Aplicar'),
-              ),
-            ],
+          _FieldAction(
+            controller: couponController,
+            hint: 'Cupom de desconto',
+            buttonLabel: 'Aplicar',
+            onPressed: () {
+              HapticFeedback.lightImpact();
+              cart.applyCoupon(couponController.text);
+            },
           ),
           const SizedBox(height: AppSpacing.lg),
-          _summaryRow(theme, 'Subtotal', _formatPrice(cart.subtotalAmount)),
+          _SummaryRow(label: 'Subtotal', value: Money.format(cart.subtotalAmount)),
           if (cart.shippingCost > 0)
-            _summaryRow(theme, 'Frete', _formatPrice(cart.shippingCost)),
+            _SummaryRow(label: 'Frete', value: Money.format(cart.shippingCost)),
           if (cart.discount > 0)
-            _summaryRow(
-              theme,
-              'Desconto (${cart.appliedCoupon})',
-              '- ${_formatPrice(cart.discount)}',
+            _SummaryRow(
+              label: 'Desconto (${cart.appliedCoupon})',
+              value: '- ${Money.format(cart.discount)}',
               color: palette.brand,
             ),
           const Divider(),
@@ -213,7 +199,7 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
             children: [
               Text('Total', style: theme.textTheme.titleMedium),
               Text(
-                _formatPrice(cart.totalAmount),
+                Money.format(cart.totalAmount),
                 style: theme.textTheme.headlineSmall?.copyWith(
                   color: palette.brand,
                   fontWeight: FontWeight.w800,
@@ -223,21 +209,19 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
           ),
           const SizedBox(height: AppSpacing.lg),
           _PaymentCard(
-            installments: _installments,
-            onChanged: (value) => setState(() => _installments = value),
+            installments: checkout.installments,
+            onChanged: context.read<CheckoutViewModel>().setInstallments,
           ),
           const SizedBox(height: AppSpacing.lg),
           SizedBox(
             height: 54,
-            child: _processing
-                ? Center(
-                    child: CircularProgressIndicator(color: scheme.primary),
-                  )
+            child: checkout.processing
+                ? Center(child: CircularProgressIndicator(color: scheme.primary))
                 : FilledButton.icon(
-                    onPressed: _processPayment,
+                    onPressed: onPay,
                     icon: const Icon(Icons.lock_outline),
                     label: Text(
-                      'Pagar ${_formatPrice(cart.totalAmount)} em ${_installments}x',
+                      'Pagar ${Money.format(cart.totalAmount)} em ${checkout.installments}x',
                     ),
                   ),
           ),
@@ -245,30 +229,11 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
       ),
     );
   }
-
-  Widget _summaryRow(
-    ThemeData theme,
-    String label,
-    String value, {
-    Color? color,
-  }) {
-    final style = theme.textTheme.bodyMedium?.copyWith(
-      color: color ?? theme.colorScheme.onSurfaceVariant,
-    );
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(label, style: style),
-          Text(value, style: style),
-        ],
-      ),
-    );
-  }
 }
 
 class _DragHandle extends StatelessWidget {
+  const _DragHandle();
+
   @override
   Widget build(BuildContext context) {
     return Center(
@@ -284,14 +249,63 @@ class _DragHandle extends StatelessWidget {
   }
 }
 
+class _FieldAction extends StatelessWidget {
+  const _FieldAction({
+    required this.controller,
+    required this.hint,
+    required this.buttonLabel,
+    required this.onPressed,
+  });
+
+  final TextEditingController controller;
+  final String hint;
+  final String buttonLabel;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: TextField(
+            controller: controller,
+            decoration: InputDecoration(hintText: hint, isDense: true),
+          ),
+        ),
+        const SizedBox(width: AppSpacing.sm),
+        FilledButton.tonal(onPressed: onPressed, child: Text(buttonLabel)),
+      ],
+    );
+  }
+}
+
+class _SummaryRow extends StatelessWidget {
+  const _SummaryRow({required this.label, required this.value, this.color});
+
+  final String label;
+  final String value;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final style = theme.textTheme.bodyMedium?.copyWith(
+      color: color ?? theme.colorScheme.onSurfaceVariant,
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [Text(label, style: style), Text(value, style: style)],
+      ),
+    );
+  }
+}
+
 class _CartTile extends StatelessWidget {
   const _CartTile({required this.item});
 
   final CartItem item;
-
-  String _formatPrice(double value) {
-    return 'R\$ ${value.toStringAsFixed(2).replaceAll('.', ',')}';
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -299,27 +313,15 @@ class _CartTile extends StatelessWidget {
     final scheme = theme.colorScheme;
     final palette = context.palette;
     final cart = context.read<CartProvider>();
-    final url = item.product.imageUrl;
-    final hasNetwork = url != null && url.startsWith('http');
 
     return Row(
       children: [
         ClipRRect(
           borderRadius: BorderRadius.circular(AppRadius.sm),
-          child: Container(
+          child: SizedBox(
             width: 52,
             height: 52,
-            color: scheme.surfaceContainerHighest,
-            child: hasNetwork
-                ? Image.network(
-                    url,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => Icon(
-                      Icons.image_outlined,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  )
-                : Icon(Icons.image_outlined, color: scheme.onSurfaceVariant),
+            child: ProductImage(source: item.product.imageUrl),
           ),
         ),
         const SizedBox(width: AppSpacing.md),
@@ -334,7 +336,7 @@ class _CartTile extends StatelessWidget {
                 style: theme.textTheme.titleSmall,
               ),
               Text(
-                _formatPrice(item.product.price),
+                Money.format(item.product.price),
                 style: theme.textTheme.bodySmall?.copyWith(color: palette.brand),
               ),
             ],
