@@ -88,8 +88,8 @@ class _StorefrontSectionState extends State<StorefrontSection> {
                           96,
                         ),
                         gridDelegate:
-                            const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
+                            const SliverGridDelegateWithMaxCrossAxisExtent(
+                          maxCrossAxisExtent: 240,
                           childAspectRatio: 0.62,
                           crossAxisSpacing: AppSpacing.lg,
                           mainAxisSpacing: AppSpacing.lg,
@@ -399,8 +399,8 @@ class _StorefrontShimmer extends StatelessWidget {
               AppSpacing.lg,
               96,
             ),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
+            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+              maxCrossAxisExtent: 240,
               childAspectRatio: 0.62,
               crossAxisSpacing: AppSpacing.lg,
               mainAxisSpacing: AppSpacing.lg,

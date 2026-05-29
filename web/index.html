@@ -18,29 +18,80 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="A new Flutter project.">
+  <meta name="description" content="Aurora Hub — loja astronômica. Explore produtos e finalize suas compras.">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="flutter_boer">
+  <meta name="apple-mobile-web-app-title" content="Aurora Hub">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
+
+  <!-- Cor de tema da barra do navegador (light/dark) -->
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#5B5BD6">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0F0E13">
 
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
-  <title>flutter_boer</title>
+  <title>Aurora Hub</title>
   <link rel="manifest" href="manifest.json">
+
+  <style>
+    /* Splash exibida ate o Flutter renderizar o primeiro frame. Evita a tela
+       branca durante o boot do engine na web. */
+    :root {
+      --aurora-bg: #FDFCFF;
+      --aurora-fg: #5B5BD6;
+      --aurora-muted: #6B6B7B;
+      --aurora-ring: rgba(91, 91, 214, 0.2);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --aurora-bg: #0F0E13;
+        --aurora-fg: #A9A9F5;
+        --aurora-muted: #9A9AA8;
+        --aurora-ring: rgba(169, 169, 245, 0.2);
+      }
+    }
+    html, body { margin: 0; padding: 0; height: 100%; background: var(--aurora-bg); }
+    #loading {
+      position: fixed; inset: 0; z-index: 9999;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 18px;
+      background: var(--aurora-bg);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      transition: opacity .4s ease;
+    }
+    #loading.loaded { opacity: 0; pointer-events: none; }
+    #loading .ring {
+      width: 46px; height: 46px; border-radius: 50%;
+      border: 3px solid var(--aurora-ring);
+      border-top-color: var(--aurora-fg);
+      animation: aurora-spin .9s linear infinite;
+    }
+    #loading .brand {
+      color: var(--aurora-fg); font-size: 20px;
+      font-weight: 800; letter-spacing: -.4px;
+    }
+    #loading .tag { color: var(--aurora-muted); font-size: 13px; margin-top: -6px; }
+    @keyframes aurora-spin { to { transform: rotate(360deg); } }
+  </style>
 </head>
 <body>
-  <!--
-    You can customize the "flutter_bootstrap.js" script.
-    This is useful to provide a custom configuration to the Flutter loader
-    or to give the user feedback during the initialization process.
+  <div id="loading">
+    <div class="ring"></div>
+    <div class="brand">Aurora Hub</div>
+    <div class="tag">Carregando a loja astronômica…</div>
+  </div>
 
-    For more details:
-    * https://docs.flutter.dev/platform-integration/web/initialization
-  -->
+  <script>
+    window.addEventListener('flutter-first-frame', function () {
+      var el = document.getElementById('loading');
+      if (!el) return;
+      el.classList.add('loaded');
+      setTimeout(function () { el.remove(); }, 450);
+    });
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

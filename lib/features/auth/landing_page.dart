@@ -105,18 +105,18 @@ class _LogoBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 96,
-      height: 96,
+      width: 156,
+      height: 156,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.16),
-        borderRadius: BorderRadius.circular(AppRadius.xl),
+        borderRadius: BorderRadius.circular(AppRadius.xxl),
         border: Border.all(color: Colors.white.withValues(alpha: 0.32)),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.25),
-            blurRadius: 28,
-            offset: const Offset(0, 12),
+            blurRadius: 36,
+            offset: const Offset(0, 16),
           ),
         ],
       ),
@@ -126,9 +126,9 @@ class _LogoBadge extends StatelessWidget {
         filterQuality: FilterQuality.high,
         semanticLabel: 'Logo Aurora',
         errorBuilder: (context, error, stackTrace) => const Icon(
-          Icons.auto_awesome,
+          Icons.public,
           color: Colors.white,
-          size: 44,
+          size: 72,
         ),
       ),
     );

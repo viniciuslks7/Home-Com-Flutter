@@ -25,7 +25,8 @@ class AppTheme {
       useMaterial3: true,
       brightness: brightness,
       colorScheme: scheme,
-      scaffoldBackgroundColor: scheme.surface,
+      // No light, um fundo levemente acinzentado destaca os cards brancos.
+      scaffoldBackgroundColor: isDark ? scheme.surface : scheme.surfaceContainer,
       textTheme: text,
       splashFactory: InkSparkle.splashFactory,
       extensions: [palette],
@@ -43,7 +44,7 @@ class AppTheme {
       cardTheme: CardThemeData(
         elevation: 0,
         margin: EdgeInsets.zero,
-        color: scheme.surfaceContainerLow,
+        color: isDark ? scheme.surfaceContainerLow : scheme.surface,
         surfaceTintColor: Colors.transparent,
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(

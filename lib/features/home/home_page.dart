@@ -11,7 +11,12 @@ import '../cart/checkout_sheet.dart';
 import '../orders/orders_section.dart';
 import '../products/products_section.dart';
 import 'profile_bottom_sheet.dart';
+import 'profile_photo_controller.dart';
 import 'storefront_section.dart';
+
+/// Largura maxima do conteudo em telas largas (web/desktop). Abaixo disso o
+/// layout ocupa a largura total (mobile).
+const double _kMaxContentWidth = 1100;
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -26,6 +31,15 @@ enum _MenuSection { loja, compras, admin, perfil }
 
 class _HomePageState extends State<HomePage> {
   _MenuSection _selectedSection = _MenuSection.loja;
+
+  @override
+  void initState() {
+    super.initState();
+    final user = FirebaseAuth.instance.currentUser;
+    if (user != null) {
+      context.read<ProfilePhotoController>().ensureLoaded(user.uid);
+    }
+  }
 
   void _selectSection(_MenuSection section, {bool closeDrawer = false}) {
     if (closeDrawer) {
@@ -104,7 +118,17 @@ class _HomePageState extends State<HomePage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(_title),
+        title: Row(
+          children: [
+            Image.asset(
+              'assets/images/aurora_logo.png',
+              height: 30,
+              errorBuilder: (_, _, _) => const SizedBox.shrink(),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Flexible(child: Text(_title, overflow: TextOverflow.ellipsis)),
+          ],
+        ),
         actions: [
           if (_selectedSection == _MenuSection.loja)
             _CartButton(count: cartItemCount, onPressed: _openCheckout),
@@ -116,7 +140,17 @@ class _HomePageState extends State<HomePage> {
         selected: _selectedSection,
         onSelect: _selectSection,
       ),
-      body: SafeArea(child: _buildBody()),
+      body: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final body = _buildBody();
+            if (constraints.maxWidth <= _kMaxContentWidth) return body;
+            return Center(
+              child: SizedBox(width: _kMaxContentWidth, child: body),
+            );
+          },
+        ),
+      ),
       floatingActionButton:
           _selectedSection == _MenuSection.loja && cartItemCount > 0
           ? FloatingActionButton.extended(
@@ -188,6 +222,7 @@ class _AppDrawer extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final themeController = context.watch<ThemeController>();
+    final photo = context.watch<ProfilePhotoController>().bytes;
 
     return Drawer(
       child: SafeArea(
@@ -201,10 +236,10 @@ class _AppDrawer extends StatelessWidget {
                   CircleAvatar(
                     radius: 28,
                     backgroundColor: scheme.primaryContainer,
-                    child: Icon(
-                      Icons.person,
-                      color: scheme.onPrimaryContainer,
-                    ),
+                    backgroundImage: photo != null ? MemoryImage(photo) : null,
+                    child: photo == null
+                        ? Icon(Icons.person, color: scheme.onPrimaryContainer)
+                        : null,
                   ),
                   const SizedBox(width: AppSpacing.md),
                   Expanded(

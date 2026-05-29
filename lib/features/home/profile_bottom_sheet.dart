@@ -2,9 +2,11 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:mask_text_input_formatter/mask_text_input_formatter.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/theme/app_spacing.dart';
 import '../../core/utils/form_utils.dart';
+import 'profile_photo_controller.dart';
 
 class ProfileUpdateResult {
   const ProfileUpdateResult({
@@ -249,6 +251,8 @@ class _ProfileBottomSheetState extends State<ProfileBottomSheet> {
                       ),
                     ),
                   ),
+                  Center(child: _ProfileAvatar(uid: user.uid)),
+                  const SizedBox(height: AppSpacing.xl),
                   Text('Meu perfil', style: theme.textTheme.headlineSmall),
                   const SizedBox(height: AppSpacing.xs),
                   Text(
@@ -402,6 +406,52 @@ class _ProfileBottomSheetState extends State<ProfileBottomSheet> {
           },
         );
       },
+    );
+  }
+}
+
+class _ProfileAvatar extends StatelessWidget {
+  const _ProfileAvatar({required this.uid});
+
+  final String uid;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final photo = context.watch<ProfilePhotoController>().bytes;
+
+    return Stack(
+      children: [
+        CircleAvatar(
+          radius: 48,
+          backgroundColor: scheme.primaryContainer,
+          backgroundImage: photo != null ? MemoryImage(photo) : null,
+          child: photo == null
+              ? Icon(Icons.person, size: 48, color: scheme.onPrimaryContainer)
+              : null,
+        ),
+        Positioned(
+          right: 0,
+          bottom: 0,
+          child: Material(
+            color: scheme.primary,
+            shape: const CircleBorder(),
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: () =>
+                  context.read<ProfilePhotoController>().pickAndSave(uid),
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.sm),
+                child: Icon(
+                  Icons.photo_camera,
+                  size: 18,
+                  color: scheme.onPrimary,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

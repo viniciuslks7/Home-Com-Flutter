@@ -1,12 +1,12 @@
 {
-    "name": "flutter_boer",
-    "short_name": "flutter_boer",
+    "name": "Aurora Hub",
+    "short_name": "Aurora Hub",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
-    "orientation": "portrait-primary",
+    "background_color": "#FDFCFF",
+    "theme_color": "#5B5BD6",
+    "description": "Aurora Hub — loja astronômica. Explore produtos e finalize suas compras.",
+    "orientation": "any",
     "prefer_related_applications": false,
     "icons": [
         {

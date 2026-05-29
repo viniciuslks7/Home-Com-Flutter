@@ -6,6 +6,7 @@ import 'core/theme/app_theme.dart';
 import 'core/theme/theme_controller.dart';
 import 'features/auth/landing_page.dart';
 import 'features/home/home_page.dart';
+import 'features/home/profile_photo_controller.dart';
 import 'features/cart/cart_provider.dart';
 
 class AuroraApp extends StatelessWidget {
@@ -17,6 +18,7 @@ class AuroraApp extends StatelessWidget {
       providers: [
         ChangeNotifierProvider(create: (_) => CartProvider()),
         ChangeNotifierProvider(create: (_) => ThemeController()),
+        ChangeNotifierProvider(create: (_) => ProfilePhotoController()),
       ],
       child: Consumer<ThemeController>(
         builder: (context, themeController, _) => MaterialApp(
