@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/theme/app_spacing.dart';
 import '../../core/utils/form_utils.dart';
 import '../home/home_page.dart';
 
@@ -95,74 +96,106 @@ class _LoginPageState extends State<LoginPage> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
     return Scaffold(
       appBar: AppBar(title: const Text('Entrar')),
       body: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 520),
+          constraints: const BoxConstraints(maxWidth: 480),
           child: ListView(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.xl,
+              AppSpacing.lg,
+              AppSpacing.xl,
+              AppSpacing.xl,
+            ),
             children: [
+              Icon(Icons.auto_awesome, size: 40, color: scheme.primary),
+              const SizedBox(height: AppSpacing.lg),
               Text(
-                'Acesse sua conta',
-                style: Theme.of(context).textTheme.headlineSmall,
+                'Bem-vindo de volta',
+                style: theme.textTheme.headlineSmall,
                 textAlign: TextAlign.center,
               ),
-              const SizedBox(height: 20),
-              Form(
-                key: _formKey,
-                autovalidateMode: AutovalidateMode.onUserInteraction,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    TextFormField(
-                      controller: _emailController,
-                      keyboardType: TextInputType.emailAddress,
-                      decoration: const InputDecoration(labelText: 'Email'),
-                      inputFormatters: [
-                        FilteringTextInputFormatter.deny(RegExp(r'\s')),
-                        LowerCaseTextFormatter(),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                'Acesse sua conta para continuar.',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: AppSpacing.xl),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.xl),
+                  child: Form(
+                    key: _formKey,
+                    autovalidateMode: AutovalidateMode.onUserInteraction,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        TextFormField(
+                          controller: _emailController,
+                          keyboardType: TextInputType.emailAddress,
+                          decoration: const InputDecoration(
+                            labelText: 'Email',
+                            prefixIcon: Icon(Icons.alternate_email),
+                          ),
+                          inputFormatters: [
+                            FilteringTextInputFormatter.deny(RegExp(r'\s')),
+                            LowerCaseTextFormatter(),
+                          ],
+                          validator: (value) {
+                            final text = (value ?? '').trim().toLowerCase();
+                            if (text.isEmpty) {
+                              return 'Informe o email';
+                            }
+                            if (!AppFormRegex.emailCom.hasMatch(text)) {
+                              return 'Email invalido (use formato com @ e .com)';
+                            }
+                            return null;
+                          },
+                        ),
+                        const SizedBox(height: AppSpacing.lg),
+                        TextFormField(
+                          controller: _senhaController,
+                          obscureText: true,
+                          decoration: const InputDecoration(
+                            labelText: 'Senha',
+                            prefixIcon: Icon(Icons.lock_outline),
+                          ),
+                          validator: (value) {
+                            final text = value ?? '';
+                            if (text.isEmpty) {
+                              return 'Informe a senha';
+                            }
+                            if (text.length < 6) {
+                              return 'Senha deve ter ao menos 6 caracteres';
+                            }
+                            return null;
+                          },
+                        ),
+                        const SizedBox(height: AppSpacing.xl),
+                        FilledButton(
+                          key: const ValueKey('btnEntrarLogin'),
+                          onPressed: _isLoading ? null : _entrar,
+                          child: _isLoading
+                              ? SizedBox(
+                                  height: 20,
+                                  width: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: scheme.onPrimary,
+                                  ),
+                                )
+                              : const Text('Entrar'),
+                        ),
                       ],
-                      validator: (value) {
-                        final text = (value ?? '').trim().toLowerCase();
-                        if (text.isEmpty) {
-                          return 'Informe o email';
-                        }
-                        if (!AppFormRegex.emailCom.hasMatch(text)) {
-                          return 'Email invalido (use formato com @ e .com)';
-                        }
-                        return null;
-                      },
                     ),
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      controller: _senhaController,
-                      obscureText: true,
-                      decoration: const InputDecoration(labelText: 'Senha'),
-                      validator: (value) {
-                        final text = value ?? '';
-                        if (text.isEmpty) {
-                          return 'Informe a senha';
-                        }
-                        if (text.length < 6) {
-                          return 'Senha deve ter ao menos 6 caracteres';
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 20),
-                    ElevatedButton(
-                      key: const ValueKey('btnEntrarLogin'),
-                      onPressed: _isLoading ? null : _entrar,
-                      child: _isLoading
-                          ? const SizedBox(
-                              height: 20,
-                              width: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Text('Entrar'),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ],

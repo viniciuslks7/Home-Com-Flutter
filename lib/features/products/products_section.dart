@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
+import '../../core/theme/app_spacing.dart';
 import 'product.dart';
 import 'product_form_sheet.dart';
 import 'product_repository.dart';
@@ -240,6 +241,12 @@ class _ProductsSectionState extends State<ProductsSection> {
         return Stack(
           children: [
             ListView(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.lg,
+                AppSpacing.lg,
+                AppSpacing.xxl,
+              ),
               children: [
                 _ProductsHeader(
                   cartCount: _cartCount,
@@ -449,7 +456,7 @@ class _ProductCard extends StatelessWidget {
               Text(
                 'Marca: ${product.brand!}',
                 style: theme.textTheme.bodySmall?.copyWith(
-                  color: Colors.white70,
+                  color: theme.colorScheme.onSurfaceVariant,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -545,16 +552,15 @@ class _ProductImagePlaceholder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: [Color(0xFF04162D), Color(0xFF0D3D73)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
+    final scheme = Theme.of(context).colorScheme;
+    return ColoredBox(
+      color: scheme.surfaceContainerHighest,
+      child: Center(
+        child: Icon(
+          Icons.image_outlined,
+          size: 40,
+          color: scheme.onSurfaceVariant,
         ),
-      ),
-      child: const Center(
-        child: Icon(Icons.image_outlined, size: 40, color: Colors.white70),
       ),
     );
   }

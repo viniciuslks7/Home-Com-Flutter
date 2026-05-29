@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:mask_text_input_formatter/mask_text_input_formatter.dart';
 
+import '../../core/theme/app_spacing.dart';
 import '../../core/utils/form_utils.dart';
 
 class ProfileUpdateResult {
@@ -218,42 +219,49 @@ class _ProfileBottomSheetState extends State<ProfileBottomSheet> {
             final data = snapshot.data?.data() ?? <String, dynamic>{};
             _initializeForm(user, data);
 
+            final theme = Theme.of(context);
+            final scheme = theme.colorScheme;
+
             return Container(
-              decoration: const BoxDecoration(
-                color: Color(0xFF0D3D73),
-                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerLow,
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(AppRadius.xl),
+                ),
               ),
               child: ListView(
                 controller: scrollController,
-                padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.xl,
+                  AppSpacing.sm,
+                  AppSpacing.xl,
+                  AppSpacing.xl,
+                ),
                 children: [
                   Center(
                     child: Container(
-                      width: 40,
+                      width: 44,
                       height: 4,
-                      margin: const EdgeInsets.only(bottom: 24, top: 8),
+                      margin: const EdgeInsets.only(bottom: AppSpacing.xl, top: AppSpacing.sm),
                       decoration: BoxDecoration(
-                        color: Colors.white24,
-                        borderRadius: BorderRadius.circular(2),
+                        color: scheme.outlineVariant,
+                        borderRadius: BorderRadius.circular(AppRadius.pill),
                       ),
                     ),
                   ),
-                  const Text(
-                    'Meu Perfil',
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
+                  Text('Meu perfil', style: theme.textTheme.headlineSmall),
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    'Atualize suas informações pessoais.',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
                     ),
                   ),
-                  const SizedBox(height: 6),
-                  const Text(
-                    'Atualize suas informações pessoais.',
-                    style: TextStyle(color: Colors.white70),
-                  ),
-                  if (_isSaving)
-                    const LinearProgressIndicator(color: Color(0xFF00FFA3)),
-                  const SizedBox(height: 24),
+                  if (_isSaving) ...[
+                    const SizedBox(height: AppSpacing.md),
+                    const LinearProgressIndicator(),
+                  ],
+                  const SizedBox(height: AppSpacing.xl),
                   Form(
                     key: _formKey,
                     child: Column(
@@ -261,136 +269,123 @@ class _ProfileBottomSheetState extends State<ProfileBottomSheet> {
                         TextFormField(
                           controller: _nomeController,
                           readOnly: !_isEditingName,
-                          style: const TextStyle(color: Colors.white),
                           decoration: InputDecoration(
-                            labelText: 'Nome Completo',
-                            prefixIcon: const Icon(
-                              Icons.person,
-                              color: Color(0xFF00FFA3),
-                            ),
+                            labelText: 'Nome completo',
+                            prefixIcon: const Icon(Icons.person_outline),
                             suffixIcon: IconButton(
-                              icon: const Icon(
-                                Icons.edit,
-                                color: Colors.white54,
-                              ),
+                              icon: const Icon(Icons.edit_outlined),
                               onPressed: () =>
                                   setState(() => _isEditingName = true),
                             ),
                           ),
                         ),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: AppSpacing.lg),
                         TextFormField(
                           controller: _telefoneController,
                           readOnly: !_isEditingPhone,
-                          style: const TextStyle(color: Colors.white),
                           inputFormatters: [_phoneMaskFormatter],
                           decoration: InputDecoration(
                             labelText: 'Telefone',
-                            prefixIcon: const Icon(
-                              Icons.phone,
-                              color: Color(0xFF00FFA3),
-                            ),
+                            prefixIcon: const Icon(Icons.phone_outlined),
                             suffixIcon: IconButton(
-                              icon: const Icon(
-                                Icons.edit,
-                                color: Colors.white54,
-                              ),
+                              icon: const Icon(Icons.edit_outlined),
                               onPressed: () =>
                                   setState(() => _isEditingPhone = true),
                             ),
                           ),
                         ),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: AppSpacing.lg),
                         TextFormField(
                           controller: _emailController,
                           readOnly: true,
-                          style: const TextStyle(color: Colors.white54),
                           decoration: const InputDecoration(
-                            labelText: 'Email (Não alterável)',
-                            prefixIcon: Icon(
-                              Icons.email,
-                              color: Colors.white54,
-                            ),
+                            labelText: 'Email (não alterável)',
+                            prefixIcon: Icon(Icons.email_outlined),
                           ),
                         ),
-                        const SizedBox(height: 32),
-                         SizedBox(
+                        const SizedBox(height: AppSpacing.xl),
+                        SizedBox(
                           width: double.infinity,
-                          child: ElevatedButton(
+                          child: FilledButton(
                             onPressed: _isSaving
                                 ? null
                                 : () => _saveProfile(user),
-                            child: const Text('Salvar Alterações'),
+                            child: const Text('Salvar alterações'),
                           ),
                         ),
-                        const SizedBox(height: 24),
-                        const Divider(color: Colors.white12),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: AppSpacing.lg),
+                        const Divider(),
+                        const SizedBox(height: AppSpacing.xs),
                         if (!_isChangingPassword)
-                          TextButton.icon(
-                            onPressed: () => setState(() => _isChangingPassword = true),
-                            icon: const Icon(Icons.lock_reset, color: Color(0xFF00FFA3)),
-                            label: const Text(
-                              'Alterar Senha de Acesso',
-                              style: TextStyle(color: Color(0xFF00FFA3)),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: TextButton.icon(
+                              onPressed: () =>
+                                  setState(() => _isChangingPassword = true),
+                              icon: const Icon(Icons.lock_reset),
+                              label: const Text('Alterar senha de acesso'),
                             ),
                           )
                         else
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text(
-                                'Alterar Senha',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.bold,
-                                ),
+                              Text(
+                                'Alterar senha',
+                                style: theme.textTheme.titleMedium,
                               ),
-                              const SizedBox(height: 16),
+                              const SizedBox(height: AppSpacing.lg),
                               TextFormField(
                                 controller: _currentPasswordController,
                                 obscureText: !_showCurrentPassword,
-                                style: const TextStyle(color: Colors.white),
                                 decoration: InputDecoration(
-                                  labelText: 'Senha Atual',
+                                  labelText: 'Senha atual',
+                                  prefixIcon: const Icon(Icons.lock_outline),
                                   suffixIcon: IconButton(
                                     icon: Icon(
-                                      _showCurrentPassword ? Icons.visibility : Icons.visibility_off,
-                                      color: Colors.white54,
+                                      _showCurrentPassword
+                                          ? Icons.visibility
+                                          : Icons.visibility_off,
                                     ),
-                                    onPressed: () => setState(() => _showCurrentPassword = !_showCurrentPassword),
+                                    onPressed: () => setState(() =>
+                                        _showCurrentPassword =
+                                            !_showCurrentPassword),
                                   ),
                                 ),
                               ),
-                              const SizedBox(height: 12),
+                              const SizedBox(height: AppSpacing.md),
                               TextFormField(
                                 controller: _newPasswordController,
                                 obscureText: !_showNewPassword,
-                                style: const TextStyle(color: Colors.white),
                                 decoration: InputDecoration(
-                                  labelText: 'Nova Senha',
+                                  labelText: 'Nova senha',
+                                  prefixIcon: const Icon(Icons.lock_outline),
                                   suffixIcon: IconButton(
                                     icon: Icon(
-                                      _showNewPassword ? Icons.visibility : Icons.visibility_off,
-                                      color: Colors.white54,
+                                      _showNewPassword
+                                          ? Icons.visibility
+                                          : Icons.visibility_off,
                                     ),
-                                    onPressed: () => setState(() => _showNewPassword = !_showNewPassword),
+                                    onPressed: () => setState(() =>
+                                        _showNewPassword = !_showNewPassword),
                                   ),
                                 ),
                               ),
-                              const SizedBox(height: 16),
+                              const SizedBox(height: AppSpacing.lg),
                               Row(
                                 children: [
                                   Expanded(
                                     child: OutlinedButton(
-                                      onPressed: () => setState(() => _isChangingPassword = false),
+                                      onPressed: () => setState(
+                                          () => _isChangingPassword = false),
                                       child: const Text('Cancelar'),
                                     ),
                                   ),
-                                  const SizedBox(width: 12),
+                                  const SizedBox(width: AppSpacing.md),
                                   Expanded(
-                                    child: ElevatedButton(
-                                      onPressed: _isSaving ? null : _updatePassword,
+                                    child: FilledButton(
+                                      onPressed:
+                                          _isSaving ? null : _updatePassword,
                                       child: const Text('Confirmar'),
                                     ),
                                   ),

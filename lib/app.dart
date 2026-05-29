@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'core/theme/app_theme.dart';
+import 'core/theme/theme_controller.dart';
 import 'features/auth/landing_page.dart';
 import 'features/home/home_page.dart';
 import 'features/cart/cart_provider.dart';
@@ -13,18 +14,22 @@ class AuroraApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MultiProvider(
-      providers: [ChangeNotifierProvider(create: (_) => CartProvider())],
-      child: MaterialApp(
-        debugShowCheckedModeBanner: false,
-        title: 'Aurora Hub',
-        theme: AppTheme.lightTheme(),
-        darkTheme: AppTheme.darkTheme(),
-        themeMode: ThemeMode
-            .dark, // Keep dark theme as primary to emphasize Glassmorphism
-        home: const _AuthGate(),
-        routes: {HomePage.routeName: (_) => const HomePage()},
-        onUnknownRoute: (_) =>
-            MaterialPageRoute<void>(builder: (_) => const LandingPage()),
+      providers: [
+        ChangeNotifierProvider(create: (_) => CartProvider()),
+        ChangeNotifierProvider(create: (_) => ThemeController()),
+      ],
+      child: Consumer<ThemeController>(
+        builder: (context, themeController, _) => MaterialApp(
+          debugShowCheckedModeBanner: false,
+          title: 'Aurora Hub',
+          theme: AppTheme.lightTheme(),
+          darkTheme: AppTheme.darkTheme(),
+          themeMode: themeController.mode,
+          home: const _AuthGate(),
+          routes: {HomePage.routeName: (_) => const HomePage()},
+          onUnknownRoute: (_) =>
+              MaterialPageRoute<void>(builder: (_) => const LandingPage()),
+        ),
       ),
     );
   }

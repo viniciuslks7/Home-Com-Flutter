@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/theme/glassmorphism.dart';
+import '../../core/theme/app_spacing.dart';
+import '../../core/theme/theme_controller.dart';
 import '../auth/landing_page.dart';
 import '../cart/cart_provider.dart';
 import '../cart/checkout_sheet.dart';
@@ -58,9 +59,7 @@ class _HomePageState extends State<HomePage> {
     final result = await showModalBottomSheet<ProfileUpdateResult>(
       context: context,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
+      backgroundColor: Colors.transparent,
       builder: (_) => const ProfileBottomSheet(),
     );
 
@@ -88,13 +87,12 @@ class _HomePageState extends State<HomePage> {
 
   Widget _buildBody() {
     switch (_selectedSection) {
-      case _MenuSection.loja:
-        return const StorefrontSection();
       case _MenuSection.compras:
         return const OrdersSection();
       case _MenuSection.admin:
         return const ProductsSection();
-      default:
+      case _MenuSection.loja:
+      case _MenuSection.perfil:
         return const StorefrontSection();
     }
   }
@@ -106,213 +104,272 @@ class _HomePageState extends State<HomePage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          _title,
-          style: const TextStyle(fontWeight: FontWeight.bold),
-        ),
+        title: Text(_title),
         actions: [
           if (_selectedSection == _MenuSection.loja)
-            Stack(
-              alignment: Alignment.center,
-              children: [
-                IconButton(
-                  icon: const Icon(Icons.shopping_cart_outlined, size: 28),
-                  onPressed: _openCheckout,
-                ),
-                if (cartItemCount > 0)
-                  Positioned(
-                    right: 8,
-                    top: 8,
-                    child: Container(
-                      padding: const EdgeInsets.all(4),
-                      decoration: const BoxDecoration(
-                        color: Colors.redAccent,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Text(
-                        '$cartItemCount',
-                        style: const TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          const SizedBox(width: 8),
+            _CartButton(count: cartItemCount, onPressed: _openCheckout),
+          const SizedBox(width: AppSpacing.sm),
         ],
       ),
-      drawer: Drawer(
-        backgroundColor: const Color(0xFF04162D), // Fluent dark forest bg
-        child: SafeArea(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              GlassContainer(
-                blur: 20,
-                opacity: 0.1,
-                margin: const EdgeInsets.all(12),
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const CircleAvatar(
-                      radius: 36,
-                      backgroundColor: Color(0xFF00FFA3),
-                      child: Icon(
-                        Icons.person,
-                        size: 40,
-                        color: Color(0xFF04162D),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      user?.displayName ?? 'Usuário',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    Text(
-                      user?.email ?? 'Sessão autenticada',
-                      style: const TextStyle(color: Colors.white70),
-                    ),
-                  ],
-                ),
-              ),
-              ListTile(
-                leading: const Icon(
-                  Icons.rocket_launch,
-                  color: Color(0xFF00FFA3),
-                ),
-                selected: _selectedSection == _MenuSection.loja,
-                selectedTileColor: Colors.white.withValues(alpha: 0.05),
-                title: const Text(
-                  'Loja',
-                  style: TextStyle(color: Colors.white),
-                ),
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  _selectSection(_MenuSection.loja, closeDrawer: true);
-                },
-              ),
-              ListTile(
-                leading: const Icon(
-                  Icons.receipt_long,
-                  color: Color(0xFF00FFA3),
-                ),
-                selected: _selectedSection == _MenuSection.compras,
-                selectedTileColor: Colors.white.withValues(alpha: 0.05),
-                title: const Text(
-                  'Minhas Compras',
-                  style: TextStyle(color: Colors.white),
-                ),
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  _selectSection(_MenuSection.compras, closeDrawer: true);
-                },
-              ),
-              const Divider(
-                color: Colors.white24,
-                height: 32,
-                indent: 16,
-                endIndent: 16,
-              ),
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                child: Text(
-                  'ADMINISTRAÇÃO',
-                  style: TextStyle(
-                    color: Colors.white54,
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-              ListTile(
-                leading: const Icon(
-                  Icons.inventory_2_outlined,
-                  color: Color(0xFF00FFA3),
-                ),
-                selected: _selectedSection == _MenuSection.admin,
-                selectedTileColor: Colors.white.withValues(alpha: 0.05),
-                title: const Text(
-                  'Gerenciar Inventário',
-                  style: TextStyle(color: Colors.white),
-                ),
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  _selectSection(_MenuSection.admin, closeDrawer: true);
-                },
-              ),
-              const Spacer(),
-              ListTile(
-                leading: const Icon(
-                  Icons.manage_accounts_outlined,
-                  color: Colors.white70,
-                ),
-                title: const Text(
-                  'Meu Perfil',
-                  style: TextStyle(color: Colors.white),
-                ),
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  _selectSection(_MenuSection.perfil, closeDrawer: true);
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.logout, color: Colors.redAccent),
-                title: const Text(
-                  'Sair',
-                  style: TextStyle(color: Colors.white),
-                ),
-                onTap: () async {
-                  HapticFeedback.heavyImpact();
-                  final navigator = Navigator.of(context);
-                  navigator.pop();
-                  await FirebaseAuth.instance.signOut();
-                  if (!mounted) return;
-                  navigator.pushAndRemoveUntil(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const LandingPage(),
-                    ),
-                    (route) => false,
-                  );
-                },
-              ),
-              const SizedBox(height: 16),
-            ],
-          ),
-        ),
+      drawer: _AppDrawer(
+        user: user,
+        selected: _selectedSection,
+        onSelect: _selectSection,
       ),
-      body: DecoratedBox(
-        decoration: const BoxDecoration(color: Color(0xFF04162D)),
-        child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: _buildBody(),
-          ),
-        ),
-      ),
+      body: SafeArea(child: _buildBody()),
       floatingActionButton:
           _selectedSection == _MenuSection.loja && cartItemCount > 0
           ? FloatingActionButton.extended(
               onPressed: _openCheckout,
-              backgroundColor: const Color(0xFF00FFA3),
-              icon: const Icon(Icons.shopping_cart, color: Color(0xFF04162D)),
-              label: Text(
-                'Finalizar Compra ($cartItemCount)',
-                style: const TextStyle(
-                  color: Color(0xFF04162D),
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
+              icon: const Icon(Icons.shopping_cart_checkout),
+              label: Text('Finalizar ($cartItemCount)'),
             )
           : null,
     );
   }
 }
 
+class _CartButton extends StatelessWidget {
+  const _CartButton({required this.count, required this.onPressed});
+
+  final int count;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        IconButton(
+          icon: const Icon(Icons.shopping_cart_outlined),
+          onPressed: onPressed,
+        ),
+        if (count > 0)
+          Positioned(
+            right: 6,
+            top: 6,
+            child: Container(
+              padding: const EdgeInsets.all(4),
+              constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+              decoration: BoxDecoration(
+                color: scheme.error,
+                shape: BoxShape.circle,
+              ),
+              child: Text(
+                '$count',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.bold,
+                  color: scheme.onError,
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _AppDrawer extends StatelessWidget {
+  const _AppDrawer({
+    required this.user,
+    required this.selected,
+    required this.onSelect,
+  });
+
+  final User? user;
+  final _MenuSection selected;
+  final void Function(_MenuSection, {bool closeDrawer}) onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final themeController = context.watch<ThemeController>();
+
+    return Drawer(
+      child: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    radius: 28,
+                    backgroundColor: scheme.primaryContainer,
+                    child: Icon(
+                      Icons.person,
+                      color: scheme.onPrimaryContainer,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          user?.displayName ?? 'Usuário',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleMedium,
+                        ),
+                        Text(
+                          user?.email ?? 'Sessão autenticada',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+            const SizedBox(height: AppSpacing.sm),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+              child: Column(
+                children: [
+                  _DrawerItem(
+                    icon: Icons.storefront_outlined,
+                    label: 'Loja',
+                    selected: selected == _MenuSection.loja,
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      onSelect(_MenuSection.loja, closeDrawer: true);
+                    },
+                  ),
+                  _DrawerItem(
+                    icon: Icons.receipt_long_outlined,
+                    label: 'Minhas Compras',
+                    selected: selected == _MenuSection.compras,
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      onSelect(_MenuSection.compras, closeDrawer: true);
+                    },
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.xl,
+                AppSpacing.sm,
+                AppSpacing.xl,
+                AppSpacing.xs,
+              ),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'ADMINISTRAÇÃO',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                    letterSpacing: 0.8,
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+              child: _DrawerItem(
+                icon: Icons.inventory_2_outlined,
+                label: 'Gerenciar Inventário',
+                selected: selected == _MenuSection.admin,
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  onSelect(_MenuSection.admin, closeDrawer: true);
+                },
+              ),
+            ),
+            const Spacer(),
+            const Divider(height: 1),
+            SwitchListTile(
+              secondary: Icon(
+                themeController.isDark(context)
+                    ? Icons.dark_mode_outlined
+                    : Icons.light_mode_outlined,
+              ),
+              title: const Text('Tema escuro'),
+              value: themeController.isDark(context),
+              onChanged: (value) => themeController.setMode(
+                value ? ThemeMode.dark : ThemeMode.light,
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+              child: _DrawerItem(
+                icon: Icons.manage_accounts_outlined,
+                label: 'Meu Perfil',
+                selected: false,
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  onSelect(_MenuSection.perfil, closeDrawer: true);
+                },
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                0,
+                AppSpacing.md,
+                AppSpacing.md,
+              ),
+              child: ListTile(
+                leading: Icon(Icons.logout, color: scheme.error),
+                title: Text('Sair', style: TextStyle(color: scheme.error)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                ),
+                onTap: () async {
+                  HapticFeedback.heavyImpact();
+                  final navigator = Navigator.of(context);
+                  navigator.pop();
+                  await FirebaseAuth.instance.signOut();
+                  navigator.pushAndRemoveUntil(
+                    MaterialPageRoute<void>(builder: (_) => const LandingPage()),
+                    (route) => false,
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DrawerItem extends StatelessWidget {
+  const _DrawerItem({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      leading: Icon(icon),
+      title: Text(label),
+      selected: selected,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.md),
+      ),
+      onTap: onTap,
+    );
+  }
+}

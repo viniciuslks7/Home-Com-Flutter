@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mask_text_input_formatter/mask_text_input_formatter.dart';
 
+import '../../core/theme/app_spacing.dart';
 import '../../core/utils/form_utils.dart';
 
 class RegisterPage extends StatefulWidget {
@@ -150,107 +151,146 @@ class _RegisterPageState extends State<RegisterPage> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
     return Scaffold(
       appBar: AppBar(title: const Text('Cadastrar')),
       body: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 520),
+          constraints: const BoxConstraints(maxWidth: 480),
           child: ListView(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.xl,
+              AppSpacing.lg,
+              AppSpacing.xl,
+              AppSpacing.xl,
+            ),
             children: [
+              Icon(Icons.person_add_alt_1, size: 40, color: scheme.primary),
+              const SizedBox(height: AppSpacing.lg),
               Text(
                 'Criar nova conta',
-                style: Theme.of(context).textTheme.headlineSmall,
+                style: theme.textTheme.headlineSmall,
                 textAlign: TextAlign.center,
               ),
-              const SizedBox(height: 20),
-              Form(
-                key: _formKey,
-                autovalidateMode: AutovalidateMode.onUserInteraction,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    TextFormField(
-                      controller: _nomeController,
-                      decoration: const InputDecoration(labelText: 'Nome'),
-                      textCapitalization: TextCapitalization.words,
-                      inputFormatters: [
-                        FilteringTextInputFormatter.allow(
-                          RegExp(r"[A-Za-z '\\-]"),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                'Leva menos de um minuto.',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: AppSpacing.xl),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.xl),
+                  child: Form(
+                    key: _formKey,
+                    autovalidateMode: AutovalidateMode.onUserInteraction,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        TextFormField(
+                          controller: _nomeController,
+                          decoration: const InputDecoration(
+                            labelText: 'Nome',
+                            prefixIcon: Icon(Icons.badge_outlined),
+                          ),
+                          textCapitalization: TextCapitalization.words,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.allow(
+                              RegExp(r"[A-Za-z '\\-]"),
+                            ),
+                          ],
+                          validator: (value) {
+                            final text = (value ?? '').trim();
+                            if (text.isEmpty) {
+                              return 'Informe o nome';
+                            }
+                            if (text.length < 2 ||
+                                !AppFormRegex.nome.hasMatch(text)) {
+                              return 'Nome invalido';
+                            }
+                            return null;
+                          },
+                        ),
+                        const SizedBox(height: AppSpacing.lg),
+                        TextFormField(
+                          controller: _telefoneController,
+                          keyboardType: TextInputType.phone,
+                          decoration: const InputDecoration(
+                            labelText: 'Telefone',
+                            prefixIcon: Icon(Icons.phone_outlined),
+                          ),
+                          inputFormatters: [_phoneMaskFormatter],
+                          validator: (value) {
+                            final digits =
+                                AppFormSanitizer.digitsOnly(value ?? '');
+                            if (!AppFormRegex.telefone.hasMatch(digits)) {
+                              return 'Telefone invalido';
+                            }
+                            return null;
+                          },
+                        ),
+                        const SizedBox(height: AppSpacing.lg),
+                        TextFormField(
+                          controller: _emailController,
+                          keyboardType: TextInputType.emailAddress,
+                          decoration: const InputDecoration(
+                            labelText: 'Email',
+                            prefixIcon: Icon(Icons.alternate_email),
+                          ),
+                          inputFormatters: [
+                            FilteringTextInputFormatter.deny(RegExp(r'\s')),
+                            LowerCaseTextFormatter(),
+                          ],
+                          validator: (value) {
+                            final text = (value ?? '').trim().toLowerCase();
+                            if (text.isEmpty) {
+                              return 'Informe o email';
+                            }
+                            if (!AppFormRegex.emailCom.hasMatch(text)) {
+                              return 'Email invalido (use formato com @ e .com)';
+                            }
+                            return null;
+                          },
+                        ),
+                        const SizedBox(height: AppSpacing.lg),
+                        TextFormField(
+                          controller: _senhaController,
+                          obscureText: true,
+                          decoration: const InputDecoration(
+                            labelText: 'Senha',
+                            prefixIcon: Icon(Icons.lock_outline),
+                          ),
+                          validator: (value) {
+                            final text = value ?? '';
+                            if (text.length < 6) {
+                              return 'Senha deve ter ao menos 6 caracteres';
+                            }
+                            return null;
+                          },
+                        ),
+                        const SizedBox(height: AppSpacing.xl),
+                        FilledButton(
+                          key: const ValueKey('btnCadastrarForm'),
+                          onPressed: _isLoading ? null : _cadastrar,
+                          child: _isLoading
+                              ? SizedBox(
+                                  height: 20,
+                                  width: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: scheme.onPrimary,
+                                  ),
+                                )
+                              : const Text('Cadastrar'),
                         ),
                       ],
-                      validator: (value) {
-                        final text = (value ?? '').trim();
-                        if (text.isEmpty) {
-                          return 'Informe o nome';
-                        }
-                        if (text.length < 2 ||
-                            !AppFormRegex.nome.hasMatch(text)) {
-                          return 'Nome invalido';
-                        }
-                        return null;
-                      },
                     ),
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      controller: _telefoneController,
-                      keyboardType: TextInputType.phone,
-                      decoration: const InputDecoration(labelText: 'Telefone'),
-                      inputFormatters: [_phoneMaskFormatter],
-                      validator: (value) {
-                        final digits = AppFormSanitizer.digitsOnly(value ?? '');
-                        if (!AppFormRegex.telefone.hasMatch(digits)) {
-                          return 'Telefone invalido';
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      controller: _emailController,
-                      keyboardType: TextInputType.emailAddress,
-                      decoration: const InputDecoration(labelText: 'Email'),
-                      inputFormatters: [
-                        FilteringTextInputFormatter.deny(RegExp(r'\s')),
-                        LowerCaseTextFormatter(),
-                      ],
-                      validator: (value) {
-                        final text = (value ?? '').trim().toLowerCase();
-                        if (text.isEmpty) {
-                          return 'Informe o email';
-                        }
-                        if (!AppFormRegex.emailCom.hasMatch(text)) {
-                          return 'Email invalido (use formato com @ e .com)';
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      controller: _senhaController,
-                      obscureText: true,
-                      decoration: const InputDecoration(labelText: 'Senha'),
-                      validator: (value) {
-                        final text = value ?? '';
-                        if (text.length < 6) {
-                          return 'Senha deve ter ao menos 6 caracteres';
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 20),
-                    ElevatedButton(
-                      key: const ValueKey('btnCadastrarForm'),
-                      onPressed: _isLoading ? null : _cadastrar,
-                      child: _isLoading
-                          ? const SizedBox(
-                              height: 20,
-                              width: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Text('Cadastrar'),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ],
