@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:mask_text_input_formatter/mask_text_input_formatter.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_colors.dart';
@@ -8,6 +9,7 @@ import '../../core/utils/formatters.dart';
 import '../../core/widgets/product_image.dart';
 import 'cart_provider.dart';
 import 'checkout_view_model.dart';
+import 'data/shipping_service.dart';
 
 class CheckoutSheet extends StatelessWidget {
   const CheckoutSheet({super.key});
@@ -15,7 +17,10 @@ class CheckoutSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
-      create: (ctx) => CheckoutViewModel(ctx.read<CartProvider>()),
+      create: (ctx) => CheckoutViewModel(
+        ctx.read<CartProvider>(),
+        ctx.read<ShippingService>(),
+      ),
       child: const _CheckoutView(),
     );
   }
@@ -31,6 +36,10 @@ class _CheckoutView extends StatefulWidget {
 class _CheckoutViewState extends State<_CheckoutView> {
   final _cepController = TextEditingController();
   final _couponController = TextEditingController();
+  final _cepMask = MaskTextInputFormatter(
+    mask: '#####-###',
+    filter: {'#': RegExp(r'[0-9]')},
+  );
 
   @override
   void dispose() {
@@ -74,6 +83,7 @@ class _CheckoutViewState extends State<_CheckoutView> {
                   cart: cart,
                   cepController: _cepController,
                   couponController: _couponController,
+                  cepMask: _cepMask,
                   onPay: _pay,
                 ),
         ),
@@ -114,13 +124,38 @@ class _CartContent extends StatelessWidget {
     required this.cart,
     required this.cepController,
     required this.couponController,
+    required this.cepMask,
     required this.onPay,
   });
 
   final CartProvider cart;
   final TextEditingController cepController;
   final TextEditingController couponController;
+  final MaskTextInputFormatter cepMask;
   final VoidCallback onPay;
+
+  Future<void> _calcularFrete(BuildContext context) async {
+    HapticFeedback.lightImpact();
+    final messenger = ScaffoldMessenger.of(context);
+    final error = await context.read<CheckoutViewModel>().calcularFrete(
+      cepController.text,
+    );
+    if (!context.mounted) return;
+    final message =
+        error ??
+        (cart.shippingCost == 0
+            ? 'Frete gratis para ${cart.shippingLabel}!'
+            : 'Frete para ${cart.shippingLabel}: ${Money.format(cart.shippingCost)}');
+    messenger.showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  void _aplicarCupom(BuildContext context) {
+    HapticFeedback.lightImpact();
+    final message = context.read<CheckoutViewModel>().applyCoupon(
+      couponController.text,
+    );
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -168,25 +203,27 @@ class _CartContent extends StatelessWidget {
             controller: cepController,
             hint: 'CEP',
             buttonLabel: 'Frete',
-            onPressed: () {
-              HapticFeedback.lightImpact();
-              cart.applyShipping(cepController.text);
-            },
+            loading: checkout.shippingLoading,
+            keyboardType: TextInputType.number,
+            inputFormatters: [cepMask],
+            onPressed: () => _calcularFrete(context),
           ),
           const SizedBox(height: AppSpacing.sm),
           _FieldAction(
             controller: couponController,
-            hint: 'Cupom de desconto',
+            hint: 'Cupom (ex.: PROMO10, AURORA)',
             buttonLabel: 'Aplicar',
-            onPressed: () {
-              HapticFeedback.lightImpact();
-              cart.applyCoupon(couponController.text);
-            },
+            onPressed: () => _aplicarCupom(context),
           ),
           const SizedBox(height: AppSpacing.lg),
           _SummaryRow(label: 'Subtotal', value: Money.format(cart.subtotalAmount)),
-          if (cart.shippingCost > 0)
-            _SummaryRow(label: 'Frete', value: Money.format(cart.shippingCost)),
+          if (cart.hasShipping)
+            _SummaryRow(
+              label: 'Frete (${cart.shippingLabel})',
+              value: cart.shippingCost == 0
+                  ? 'Gratis'
+                  : Money.format(cart.shippingCost),
+            ),
           if (cart.discount > 0)
             _SummaryRow(
               label: 'Desconto (${cart.appliedCoupon})',
@@ -255,12 +292,18 @@ class _FieldAction extends StatelessWidget {
     required this.hint,
     required this.buttonLabel,
     required this.onPressed,
+    this.loading = false,
+    this.inputFormatters,
+    this.keyboardType,
   });
 
   final TextEditingController controller;
   final String hint;
   final String buttonLabel;
   final VoidCallback onPressed;
+  final bool loading;
+  final List<TextInputFormatter>? inputFormatters;
+  final TextInputType? keyboardType;
 
   @override
   Widget build(BuildContext context) {
@@ -269,11 +312,22 @@ class _FieldAction extends StatelessWidget {
         Expanded(
           child: TextField(
             controller: controller,
+            keyboardType: keyboardType,
+            inputFormatters: inputFormatters,
             decoration: InputDecoration(hintText: hint, isDense: true),
           ),
         ),
         const SizedBox(width: AppSpacing.sm),
-        FilledButton.tonal(onPressed: onPressed, child: Text(buttonLabel)),
+        FilledButton.tonal(
+          onPressed: loading ? null : onPressed,
+          child: loading
+              ? const SizedBox(
+                  height: 18,
+                  width: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : Text(buttonLabel),
+        ),
       ],
     );
   }

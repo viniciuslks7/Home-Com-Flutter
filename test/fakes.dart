@@ -1,5 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_boer/features/auth/data/auth_service.dart';
+import 'package:flutter_boer/features/cart/data/shipping_service.dart';
 import 'package:flutter_boer/features/products/product.dart';
 import 'package:flutter_boer/features/products/product_repository.dart';
 import 'package:flutter_boer/features/profile/data/profile_repository.dart';
@@ -110,4 +111,19 @@ class FakeProfileRepository implements ProfileRepository {
     required String telefone,
     required String email,
   }) async {}
+}
+
+/// ShippingService falso, sem rede, para testes do checkout.
+class FakeShippingService implements ShippingService {
+  FakeShippingService({this.quoteResult, this.error});
+
+  ShippingQuote? quoteResult;
+  ShippingException? error;
+
+  @override
+  Future<ShippingQuote> quote(String cep, {required double subtotal}) async {
+    if (error != null) throw error!;
+    return quoteResult ??
+        const ShippingQuote(cost: 15, city: 'Cidade', uf: 'SP', freeShipping: false);
+  }
 }
