@@ -1,174 +1,123 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import 'package:shimmer/shimmer.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
+import '../../core/utils/formatters.dart';
+import '../../core/widgets/app_shimmer.dart';
+import '../../core/widgets/centered_state.dart';
+import '../../core/widgets/product_image.dart';
 import '../cart/cart_provider.dart';
 import '../products/product.dart';
 import '../products/product_repository.dart';
+import 'storefront_view_model.dart';
 
-class StorefrontSection extends StatefulWidget {
+class StorefrontSection extends StatelessWidget {
   const StorefrontSection({super.key});
 
   @override
-  State<StorefrontSection> createState() => _StorefrontSectionState();
-}
-
-class _StorefrontSectionState extends State<StorefrontSection> {
-  final ProductRepository _repository = ProductRepository();
-  late Future<List<Product>> _productsFuture;
-  String _searchQuery = '';
-
-  @override
-  void initState() {
-    super.initState();
-    _refresh();
-  }
-
-  void _refresh() {
-    setState(() {
-      _productsFuture = _repository.listProducts();
-    });
-  }
-
-  String _formatPrice(double value) {
-    return 'R\$ ${value.toStringAsFixed(2).replaceAll('.', ',')}';
-  }
-
-  @override
   Widget build(BuildContext context) {
-    return FutureBuilder<List<Product>>(
-      future: _productsFuture,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const _StorefrontShimmer();
-        }
-
-        if (snapshot.hasError) {
-          return _StorefrontError(onRetry: _refresh);
-        }
-
-        final products = snapshot.data ?? [];
-        final query = _searchQuery.toLowerCase();
-        final filtered = products
-            .where((p) => p.name.toLowerCase().contains(query))
-            .toList();
-
-        return Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.lg,
-                AppSpacing.md,
-                AppSpacing.lg,
-                AppSpacing.sm,
-              ),
-              child: TextField(
-                onChanged: (value) => setState(() => _searchQuery = value),
-                decoration: const InputDecoration(
-                  hintText: 'Pesquisar produtos...',
-                  prefixIcon: Icon(Icons.search),
-                ),
-              ),
-            ),
-            Expanded(
-              child: filtered.isEmpty
-                  ? _StorefrontEmpty(hasQuery: _searchQuery.isNotEmpty)
-                  : RefreshIndicator(
-                      onRefresh: () async => _refresh(),
-                      child: GridView.builder(
-                        padding: const EdgeInsets.fromLTRB(
-                          AppSpacing.lg,
-                          AppSpacing.sm,
-                          AppSpacing.lg,
-                          96,
-                        ),
-                        gridDelegate:
-                            const SliverGridDelegateWithMaxCrossAxisExtent(
-                          maxCrossAxisExtent: 240,
-                          childAspectRatio: 0.62,
-                          crossAxisSpacing: AppSpacing.lg,
-                          mainAxisSpacing: AppSpacing.lg,
-                        ),
-                        itemCount: filtered.length,
-                        itemBuilder: (context, index) => _ProductCard(
-                          product: filtered[index],
-                          priceFormatted: _formatPrice(filtered[index].price),
-                        ),
-                      ),
-                    ),
-            ),
-          ],
-        );
-      },
+    return ChangeNotifierProvider(
+      create: (ctx) => StorefrontViewModel(ctx.read<ProductRepository>()),
+      child: const _StorefrontView(),
     );
   }
 }
 
-class _ProductImage extends StatelessWidget {
-  const _ProductImage({required this.source});
-
-  final String? source;
+class _StorefrontView extends StatelessWidget {
+  const _StorefrontView();
 
   @override
   Widget build(BuildContext context) {
+    final vm = context.watch<StorefrontViewModel>();
     final scheme = Theme.of(context).colorScheme;
 
-    Widget fallback([IconData icon = Icons.satellite_alt_outlined]) {
-      return ColoredBox(
-        color: scheme.surfaceContainerHighest,
-        child: Icon(icon, size: 44, color: scheme.onSurfaceVariant),
-      );
-    }
-
-    if (source == null || source!.isEmpty) {
-      return fallback();
-    }
-
-    if (source!.startsWith('http')) {
-      return Image.network(
-        source!,
-        fit: BoxFit.cover,
-        loadingBuilder: (context, child, progress) {
-          if (progress == null) return child;
-          return ColoredBox(
-            color: scheme.surfaceContainerHighest,
-            child: const Center(
-              child: SizedBox(
-                height: 22,
-                width: 22,
-                child: CircularProgressIndicator(strokeWidth: 2),
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.md,
+            AppSpacing.lg,
+            AppSpacing.sm,
+          ),
+          child: TextField(
+            onChanged: vm.search,
+            decoration: const InputDecoration(
+              hintText: 'Pesquisar produtos...',
+              prefixIcon: Icon(Icons.search),
+            ),
+          ),
+        ),
+        Expanded(
+          child: switch (vm.status) {
+            StorefrontStatus.loading => const _StorefrontShimmer(),
+            StorefrontStatus.error => CenteredState(
+              icon: Icons.cloud_off,
+              title: 'Erro ao carregar',
+              message: 'Não foi possível buscar o catálogo de produtos.',
+              iconColor: scheme.error,
+              action: FilledButton.tonalIcon(
+                onPressed: vm.load,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Tentar novamente'),
               ),
             ),
-          );
-        },
-        errorBuilder: (context, error, stack) =>
-            fallback(Icons.broken_image_outlined),
-      );
-    }
+            StorefrontStatus.ready =>
+              vm.products.isEmpty
+                  ? CenteredState(
+                      icon: vm.hasQuery
+                          ? Icons.search_off
+                          : Icons.inventory_2_outlined,
+                      title: vm.hasQuery
+                          ? 'Nenhum produto encontrado'
+                          : 'Catálogo vazio',
+                      message: vm.hasQuery
+                          ? 'Tente outro termo de busca.'
+                          : 'Cadastre produtos na área de administração.',
+                    )
+                  : RefreshIndicator(
+                      onRefresh: vm.load,
+                      child: _ProductGrid(products: vm.products),
+                    ),
+          },
+        ),
+      ],
+    );
+  }
+}
 
-    try {
-      return Image.memory(
-        base64Decode(source!),
-        fit: BoxFit.cover,
-        errorBuilder: (context, error, stack) =>
-            fallback(Icons.broken_image_outlined),
-      );
-    } catch (_) {
-      return fallback(Icons.error_outline);
-    }
+class _ProductGrid extends StatelessWidget {
+  const _ProductGrid({required this.products});
+
+  final List<Product> products;
+
+  @override
+  Widget build(BuildContext context) {
+    return GridView.builder(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.sm,
+        AppSpacing.lg,
+        96,
+      ),
+      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: 240,
+        childAspectRatio: 0.62,
+        crossAxisSpacing: AppSpacing.lg,
+        mainAxisSpacing: AppSpacing.lg,
+      ),
+      itemCount: products.length,
+      itemBuilder: (context, index) => _ProductCard(product: products[index]),
+    );
   }
 }
 
 class _ProductCard extends StatelessWidget {
-  const _ProductCard({required this.product, required this.priceFormatted});
+  const _ProductCard({required this.product});
 
   final Product product;
-  final String priceFormatted;
 
   @override
   Widget build(BuildContext context) {
@@ -177,7 +126,8 @@ class _ProductCard extends StatelessWidget {
     final palette = context.palette;
 
     final cart = context.watch<CartProvider>();
-    final quantity = cart.items
+    final quantity =
+        cart.items
             .where((item) => item.product.id == product.id)
             .firstOrNull
             ?.quantity ??
@@ -189,10 +139,7 @@ class _ProductCard extends StatelessWidget {
       curve: AppDurations.easeOut,
       builder: (context, t, child) => Opacity(
         opacity: t,
-        child: Transform.translate(
-          offset: Offset(0, (1 - t) * 16),
-          child: child,
-        ),
+        child: Transform.translate(offset: Offset(0, (1 - t) * 16), child: child),
       ),
       child: Card(
         child: Column(
@@ -203,7 +150,10 @@ class _ProductCard extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  _ProductImage(source: product.imageUrl),
+                  ProductImage(
+                    source: product.imageUrl,
+                    fallbackIcon: Icons.satellite_alt_outlined,
+                  ),
                   Positioned(
                     top: AppSpacing.sm,
                     right: AppSpacing.sm,
@@ -217,7 +167,7 @@ class _ProductCard extends StatelessWidget {
                         borderRadius: BorderRadius.circular(AppRadius.sm),
                       ),
                       child: Text(
-                        priceFormatted,
+                        Money.format(product.price),
                         style: theme.textTheme.labelMedium?.copyWith(
                           color: palette.onBrand,
                           fontWeight: FontWeight.w800,
@@ -325,9 +275,9 @@ class _CardAction extends StatelessWidget {
           ),
           Text(
             '$quantity',
-            style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  color: scheme.onSecondaryContainer,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.titleSmall?.copyWith(color: scheme.onSecondaryContainer),
           ),
           _StepButton(
             icon: Icons.add,
@@ -368,28 +318,16 @@ class _StorefrontShimmer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    Widget block(double radius) => Shimmer.fromColors(
-          baseColor: scheme.surfaceContainerHighest,
-          highlightColor: scheme.surfaceContainerHigh,
-          child: Container(
-            decoration: BoxDecoration(
-              color: scheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(radius),
-            ),
-          ),
-        );
-
     return Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
+        const Padding(
+          padding: EdgeInsets.fromLTRB(
             AppSpacing.lg,
             AppSpacing.md,
             AppSpacing.lg,
             AppSpacing.sm,
           ),
-          child: SizedBox(height: 54, child: block(AppRadius.md)),
+          child: ShimmerBox(height: 54),
         ),
         Expanded(
           child: GridView.builder(
@@ -406,99 +344,10 @@ class _StorefrontShimmer extends StatelessWidget {
               mainAxisSpacing: AppSpacing.lg,
             ),
             itemCount: 6,
-            itemBuilder: (context, index) => block(AppRadius.lg),
+            itemBuilder: (context, index) => const ShimmerBox(radius: AppRadius.lg),
           ),
         ),
       ],
-    );
-  }
-}
-
-class _StorefrontEmpty extends StatelessWidget {
-  const _StorefrontEmpty({required this.hasQuery});
-
-  final bool hasQuery;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return _CenteredState(
-      icon: hasQuery ? Icons.search_off : Icons.inventory_2_outlined,
-      title: hasQuery
-          ? 'Nenhum produto encontrado'
-          : 'Catálogo vazio',
-      message: hasQuery
-          ? 'Tente outro termo de busca.'
-          : 'Cadastre produtos na área de administração.',
-      iconColor: scheme.onSurfaceVariant,
-    );
-  }
-}
-
-class _StorefrontError extends StatelessWidget {
-  const _StorefrontError({required this.onRetry});
-
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return _CenteredState(
-      icon: Icons.cloud_off,
-      title: 'Erro ao carregar',
-      message: 'Não foi possível buscar o catálogo de produtos.',
-      iconColor: scheme.error,
-      action: FilledButton.tonalIcon(
-        onPressed: onRetry,
-        icon: const Icon(Icons.refresh),
-        label: const Text('Tentar novamente'),
-      ),
-    );
-  }
-}
-
-class _CenteredState extends StatelessWidget {
-  const _CenteredState({
-    required this.icon,
-    required this.title,
-    required this.message,
-    required this.iconColor,
-    this.action,
-  });
-
-  final IconData icon;
-  final String title;
-  final String message;
-  final Color iconColor;
-  final Widget? action;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.xxl),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 56, color: iconColor),
-            const SizedBox(height: AppSpacing.lg),
-            Text(title, style: theme.textTheme.titleMedium),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-            if (action != null) ...[
-              const SizedBox(height: AppSpacing.xl),
-              action!,
-            ],
-          ],
-        ),
-      ),
     );
   }
 }

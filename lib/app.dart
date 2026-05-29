@@ -10,6 +10,7 @@ import 'features/auth/view_model/auth_view_model.dart';
 import 'features/cart/cart_provider.dart';
 import 'features/home/home_page.dart';
 import 'features/home/profile_photo_controller.dart';
+import 'features/products/product_repository.dart';
 import 'features/profile/data/profile_repository.dart';
 
 class AuroraApp extends StatelessWidget {
@@ -22,6 +23,7 @@ class AuroraApp extends StatelessWidget {
         // Camada de dados (services / repositories).
         Provider<AuthService>(create: (_) => AuthService()),
         Provider<ProfileRepository>(create: (_) => ProfileRepository()),
+        Provider<ProductRepository>(create: (_) => ProductRepository()),
         // ViewModels e estado global.
         ChangeNotifierProvider(
           create: (ctx) =>
