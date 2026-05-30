@@ -1,3 +1,4 @@
+import 'package:animations/animations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -10,7 +11,9 @@ import '../../core/widgets/app_shimmer.dart';
 import '../../core/widgets/centered_state.dart';
 import '../../core/widgets/product_image.dart';
 import '../cart/cart_provider.dart';
+import '../favorites/favorite_button.dart';
 import '../products/product.dart';
+import '../products/product_detail_page.dart';
 import '../products/product_repository.dart';
 import 'storefront_view_model.dart';
 
@@ -51,6 +54,7 @@ class _StorefrontView extends StatelessWidget {
             ),
           ),
         ),
+        if (vm.status == StorefrontStatus.ready) _FilterBar(vm: vm),
         Expanded(
           child: switch (vm.status) {
             StorefrontStatus.loading => const _StorefrontShimmer(),
@@ -75,7 +79,7 @@ class _StorefrontView extends StatelessWidget {
                           ? 'Nenhum produto encontrado'
                           : 'Catálogo vazio',
                       message: vm.hasQuery
-                          ? 'Tente outro termo de busca.'
+                          ? 'Tente outro termo ou ajuste os filtros.'
                           : 'Cadastre produtos na área de administração.',
                     )
                   : RefreshIndicator(
@@ -85,6 +89,87 @@ class _StorefrontView extends StatelessWidget {
           },
         ),
       ],
+    );
+  }
+}
+
+class _FilterBar extends StatelessWidget {
+  const _FilterBar({required this.vm});
+
+  final StorefrontViewModel vm;
+
+  static const _sortLabels = {
+    ProductSort.padrao: 'Relevância',
+    ProductSort.precoAsc: 'Menor preço',
+    ProductSort.precoDesc: 'Maior preço',
+    ProductSort.nome: 'Nome (A-Z)',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final brands = vm.brands;
+
+    return SizedBox(
+      height: 44,
+      child: Row(
+        children: [
+          const SizedBox(width: AppSpacing.lg),
+          PopupMenuButton<ProductSort>(
+            initialValue: vm.sort,
+            onSelected: vm.setSort,
+            tooltip: 'Ordenar',
+            icon: const Icon(Icons.swap_vert),
+            itemBuilder: (context) => [
+              for (final entry in _sortLabels.entries)
+                PopupMenuItem(value: entry.key, child: Text(entry.value)),
+            ],
+          ),
+          Expanded(
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+              children: [
+                _BrandChip(
+                  label: 'Todas',
+                  selected: vm.brand == null,
+                  onSelected: () => vm.setBrand(null),
+                ),
+                for (final brand in brands)
+                  _BrandChip(
+                    label: brand,
+                    selected: vm.brand == brand,
+                    onSelected: () =>
+                        vm.setBrand(vm.brand == brand ? null : brand),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BrandChip extends StatelessWidget {
+  const _BrandChip({
+    required this.label,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(right: AppSpacing.sm),
+      child: FilterChip(
+        label: Text(label),
+        selected: selected,
+        onSelected: (_) => onSelected(),
+      ),
     );
   }
 }
@@ -111,18 +196,31 @@ class _ProductGrid extends StatelessWidget {
       ),
       itemCount: products.length,
       itemBuilder: (context, index) =>
-          _ProductCard(product: products[index])
-              .animate()
-              .fadeIn(duration: 280.ms, delay: ((index % 12) * 40).ms)
-              .slideY(begin: 0.12, end: 0, curve: Curves.easeOut),
+          OpenContainer(
+            tappable: false,
+            closedElevation: 0,
+            closedColor: Colors.transparent,
+            closedShape: const RoundedRectangleBorder(
+              borderRadius: BorderRadius.all(Radius.circular(AppRadius.lg)),
+            ),
+            transitionType: ContainerTransitionType.fadeThrough,
+            closedBuilder: (context, open) =>
+                _ProductCard(product: products[index], onOpen: open),
+            openBuilder: (context, _) =>
+                ProductDetailPage(product: products[index]),
+          ).animate().fadeIn(
+            duration: 280.ms,
+            delay: ((index % 12) * 40).ms,
+          ).slideY(begin: 0.12, end: 0, curve: Curves.easeOut),
     );
   }
 }
 
 class _ProductCard extends StatelessWidget {
-  const _ProductCard({required this.product});
+  const _ProductCard({required this.product, required this.onOpen});
 
   final Product product;
+  final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -139,17 +237,24 @@ class _ProductCard extends StatelessWidget {
         0;
 
     return Card(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              flex: 5,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            flex: 5,
+            child: InkWell(
+              onTap: onOpen,
               child: Stack(
                 fit: StackFit.expand,
                 children: [
                   ProductImage(
                     source: product.imageUrl,
                     fallbackIcon: Icons.satellite_alt_outlined,
+                  ),
+                  Positioned(
+                    top: 4,
+                    left: 4,
+                    child: FavoriteButton(productId: product.id),
                   ),
                   Positioned(
                     top: AppSpacing.sm,
@@ -175,50 +280,51 @@ class _ProductCard extends StatelessWidget {
                 ],
               ),
             ),
-            Expanded(
-              flex: 5,
-              child: Padding(
-                padding: const EdgeInsets.all(AppSpacing.md),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (product.brand != null && product.brand!.isNotEmpty)
-                      Text(
-                        product.brand!.toUpperCase(),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: scheme.primary,
-                          letterSpacing: 0.6,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
+          ),
+          Expanded(
+            flex: 5,
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (product.brand != null && product.brand!.isNotEmpty)
                     Text(
-                      product.name,
+                      product.brand!.toUpperCase(),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleSmall,
-                    ),
-                    const SizedBox(height: 2),
-                    Expanded(
-                      child: Text(
-                        product.description,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: scheme.primary,
+                        letterSpacing: 0.6,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
-                    const SizedBox(height: AppSpacing.sm),
-                    _CardAction(product: product, quantity: quantity),
-                  ],
-                ),
+                  Text(
+                    product.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: 2),
+                  Expanded(
+                    child: Text(
+                      product.description,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  _CardAction(product: product, quantity: quantity),
+                ],
               ),
             ),
-          ],
-        ),
-      );
+          ),
+        ],
+      ),
+    );
   }
 }
 
@@ -314,36 +420,21 @@ class _StorefrontShimmer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        const Padding(
-          padding: EdgeInsets.fromLTRB(
-            AppSpacing.lg,
-            AppSpacing.md,
-            AppSpacing.lg,
-            AppSpacing.sm,
-          ),
-          child: ShimmerBox(height: 54),
-        ),
-        Expanded(
-          child: GridView.builder(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.lg,
-              AppSpacing.sm,
-              AppSpacing.lg,
-              96,
-            ),
-            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-              maxCrossAxisExtent: 240,
-              childAspectRatio: 0.62,
-              crossAxisSpacing: AppSpacing.lg,
-              mainAxisSpacing: AppSpacing.lg,
-            ),
-            itemCount: 6,
-            itemBuilder: (context, index) => const ShimmerBox(radius: AppRadius.lg),
-          ),
-        ),
-      ],
+    return GridView.builder(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.sm,
+        AppSpacing.lg,
+        96,
+      ),
+      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: 240,
+        childAspectRatio: 0.62,
+        crossAxisSpacing: AppSpacing.lg,
+        mainAxisSpacing: AppSpacing.lg,
+      ),
+      itemCount: 6,
+      itemBuilder: (context, index) => const ShimmerBox(radius: AppRadius.lg),
     );
   }
 }

@@ -13,6 +13,9 @@ import '../auth/landing_page.dart';
 import '../cart/cart_provider.dart';
 import '../cart/checkout_sheet.dart';
 import '../cart/widgets/checkout_success.dart';
+import '../discover/discover_section.dart';
+import '../favorites/favorites_controller.dart';
+import '../favorites/favorites_section.dart';
 import '../orders/orders_section.dart';
 import '../products/products_section.dart';
 import 'profile_bottom_sheet.dart';
@@ -28,7 +31,7 @@ class HomePage extends StatefulWidget {
   State<HomePage> createState() => _HomePageState();
 }
 
-enum _MenuSection { loja, compras, admin, perfil }
+enum _MenuSection { loja, descobertas, favoritos, compras, admin, perfil }
 
 class _HomePageState extends State<HomePage> {
   _MenuSection _selectedSection = _MenuSection.loja;
@@ -40,6 +43,7 @@ class _HomePageState extends State<HomePage> {
     if (user != null) {
       context.read<ProfilePhotoController>().ensureLoaded(user.uid);
     }
+    context.read<FavoritesController>().ensureLoaded();
   }
 
   void _selectSection(_MenuSection section, {bool closeDrawer = false}) {
@@ -61,6 +65,10 @@ class _HomePageState extends State<HomePage> {
     switch (_selectedSection) {
       case _MenuSection.loja:
         return 'Loja Astronômica';
+      case _MenuSection.descobertas:
+        return 'Descobertas';
+      case _MenuSection.favoritos:
+        return 'Favoritos';
       case _MenuSection.compras:
         return 'Minhas Compras';
       case _MenuSection.admin:
@@ -144,6 +152,8 @@ class _HomePageState extends State<HomePage> {
             child: KeyedSubtree(
               key: ValueKey(_selectedSection),
               child: switch (_selectedSection) {
+                _MenuSection.descobertas => const DiscoverSection(),
+                _MenuSection.favoritos => const FavoritesSection(),
                 _MenuSection.compras => const OrdersSection(),
                 _MenuSection.admin => const ProductsSection(),
                 _MenuSection.loja ||
@@ -290,6 +300,24 @@ class _AppDrawer extends StatelessWidget {
                     onTap: () {
                       HapticFeedback.selectionClick();
                       onSelect(_MenuSection.loja, closeDrawer: true);
+                    },
+                  ),
+                  _DrawerItem(
+                    icon: Icons.rocket_launch_outlined,
+                    label: 'Descobertas',
+                    selected: selected == _MenuSection.descobertas,
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      onSelect(_MenuSection.descobertas, closeDrawer: true);
+                    },
+                  ),
+                  _DrawerItem(
+                    icon: Icons.favorite_outline,
+                    label: 'Favoritos',
+                    selected: selected == _MenuSection.favoritos,
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      onSelect(_MenuSection.favoritos, closeDrawer: true);
                     },
                   ),
                   _DrawerItem(

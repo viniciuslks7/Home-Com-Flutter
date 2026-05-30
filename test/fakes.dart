@@ -5,14 +5,16 @@ import 'package:flutter_boer/features/products/product.dart';
 import 'package:flutter_boer/features/products/product_repository.dart';
 import 'package:flutter_boer/features/profile/data/profile_repository.dart';
 
-Product productOf(String id, String name, {double price = 10}) => Product(
-  id: id,
-  name: name,
-  description: 'desc $name',
-  price: price,
-  createdAt: null,
-  updatedAt: null,
-);
+Product productOf(String id, String name, {double price = 10, String? brand}) =>
+    Product(
+      id: id,
+      name: name,
+      description: 'desc $name',
+      price: price,
+      brand: brand,
+      createdAt: null,
+      updatedAt: null,
+    );
 
 const payloadFixture = ProductFormPayload(
   name: 'Produto',

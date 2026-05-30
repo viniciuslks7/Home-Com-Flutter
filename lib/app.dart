@@ -9,6 +9,8 @@ import 'features/auth/landing_page.dart';
 import 'features/auth/view_model/auth_view_model.dart';
 import 'features/cart/cart_provider.dart';
 import 'features/cart/data/shipping_service.dart';
+import 'features/discover/data/nasa_service.dart';
+import 'features/favorites/favorites_controller.dart';
 import 'features/home/home_page.dart';
 import 'features/home/profile_photo_controller.dart';
 import 'features/products/product_repository.dart';
@@ -26,6 +28,7 @@ class AuroraApp extends StatelessWidget {
         Provider<ProfileRepository>(create: (_) => ProfileRepository()),
         Provider<ProductRepository>(create: (_) => ProductRepository()),
         Provider<ShippingService>(create: (_) => ShippingService()),
+        Provider<NasaService>(create: (_) => NasaService()),
         // ViewModels e estado global.
         ChangeNotifierProvider(
           create: (ctx) =>
@@ -34,6 +37,7 @@ class AuroraApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => CartProvider()),
         ChangeNotifierProvider(create: (_) => ThemeController()),
         ChangeNotifierProvider(create: (_) => ProfilePhotoController()),
+        ChangeNotifierProvider(create: (_) => FavoritesController()),
       ],
       child: Consumer<ThemeController>(
         builder: (context, themeController, _) => MaterialApp(
