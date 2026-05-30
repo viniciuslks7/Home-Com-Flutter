@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 
 /// Astronomy Picture of the Day (NASA APOD).
@@ -44,8 +45,16 @@ class NasaService {
       title: (data['title'] as String?) ?? '',
       date: (data['date'] as String?) ?? '',
       explanation: (data['explanation'] as String?) ?? '',
-      imageUrl: imageUrl,
+      imageUrl: _webSafeImage(imageUrl),
       isVideo: isVideo,
     );
+  }
+
+  /// Na web, a imagem da APOD (apod.nasa.gov) não envia CORS e não pode ser
+  /// desenhada no canvas. Roteamos por um proxy de imagem gratuito com CORS.
+  String? _webSafeImage(String? url) {
+    if (url == null || url.isEmpty || !kIsWeb) return url;
+    final stripped = url.replaceFirst(RegExp(r'^https?://'), '');
+    return 'https://images.weserv.nl/?url=ssl:$stripped';
   }
 }
