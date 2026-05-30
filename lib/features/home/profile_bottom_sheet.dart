@@ -411,8 +411,15 @@ class _ProfileAvatar extends StatelessWidget {
             shape: const CircleBorder(),
             child: InkWell(
               customBorder: const CircleBorder(),
-              onTap: () =>
-                  context.read<ProfilePhotoController>().pickAndSave(uid),
+              onTap: () async {
+                final messenger = ScaffoldMessenger.of(context);
+                final error = await context
+                    .read<ProfilePhotoController>()
+                    .pickAndSave(uid);
+                if (error != null) {
+                  messenger.showSnackBar(SnackBar(content: Text(error)));
+                }
+              },
               child: Padding(
                 padding: const EdgeInsets.all(AppSpacing.sm),
                 child: Icon(

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
@@ -31,24 +32,27 @@ class ProfilePhotoController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Abre a galeria, salva a imagem escolhida no cache e atualiza a UI.
-  Future<bool> pickAndSave(String uid) async {
-    final file = await _picker.pickImage(
-      source: ImageSource.gallery,
-      maxWidth: 512,
-      maxHeight: 512,
-      imageQuality: 80,
-    );
-    if (file == null) return false;
+  /// Abre a galeria, reduz a imagem e salva no cache. Retorna a mensagem de
+  /// erro (ou `null` em sucesso/cancelamento). O resize é essencial: na web o
+  /// image_picker ignora maxWidth/quality, e a imagem cheia estoura o
+  /// localStorage do shared_preferences.
+  Future<String?> pickAndSave(String uid) async {
+    final file = await _picker.pickImage(source: ImageSource.gallery);
+    if (file == null) return null;
 
-    final data = await file.readAsBytes();
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_key(uid), base64Encode(data));
+    try {
+      final raw = await file.readAsBytes();
+      final data = await _downscaleToPng(raw);
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_key(uid), base64Encode(data));
 
-    _bytes = data;
-    _loadedUid = uid;
-    notifyListeners();
-    return true;
+      _bytes = data;
+      _loadedUid = uid;
+      notifyListeners();
+      return null;
+    } catch (_) {
+      return 'Nao foi possivel salvar a foto.';
+    }
   }
 
   Future<void> remove(String uid) async {
@@ -56,5 +60,14 @@ class ProfilePhotoController extends ChangeNotifier {
     await prefs.remove(_key(uid));
     _bytes = null;
     notifyListeners();
+  }
+
+  /// Redimensiona a imagem para no máximo [maxWidth]px e re-codifica em PNG.
+  /// Usa o decoder do engine (funciona em web/CanvasKit e mobile).
+  Future<Uint8List> _downscaleToPng(Uint8List input, {int maxWidth = 256}) async {
+    final codec = await ui.instantiateImageCodec(input, targetWidth: maxWidth);
+    final frame = await codec.getNextFrame();
+    final data = await frame.image.toByteData(format: ui.ImageByteFormat.png);
+    return data!.buffer.asUint8List();
   }
 }
